@@ -44,6 +44,14 @@ final class ManagerRow
      * @param bool          $deprecatedKey  the stored row's key resolves through an alias
      * @param int|null      $overrideId     the acelle_menu_overrides row, when there is one
      * @param int|null      $customItemId   the acelle_menu_custom_items row, when this is one
+     * @param bool          $inHiddenSection this ITEM's own section is tombstoned, so the
+     *                                      item does not render however visible it looks.
+     *                                      DERIVED FOR DISPLAY ONLY, never stored and
+     *                                      never a tombstone: core deliberately does not
+     *                                      stamp the children of a hidden group, because
+     *                                      stamping them would leave them behind when the
+     *                                      group is un-hidden. Always false on a group —
+     *                                      a group's own hide is `hiddenBy`.
      */
     public function __construct(
         public readonly bool $isGroup,
@@ -65,6 +73,7 @@ final class ManagerRow
         public readonly bool $deprecatedKey,
         public readonly ?int $overrideId,
         public readonly ?int $customItemId,
+        public readonly bool $inHiddenSection = false,
     ) {
     }
 
@@ -72,6 +81,24 @@ final class ManagerRow
     public function hidden(): bool
     {
         return $this->hiddenBy !== [];
+    }
+
+    /**
+     * Will the customer see this node — for ANY reason, its own or its section's?
+     *
+     * The question the tree row actually needs, and the reason it is not just
+     * hidden(): with a section tombstoned, every item inside it kept saying
+     * "Always visible" while none of them rendered. An anomaly reading as a
+     * normal row, which is the class of thing this project's rules single out.
+     *
+     * NOT folded into hidden(), and not folded into hiddenBy either. hidden()
+     * means "somebody took THIS node off", which is what the grey/amber badges
+     * attribute and what unhideable() is keyed to — un-hiding this item would
+     * not bring back its hidden parent, so the two must stay separate answers.
+     */
+    public function offMenu(): bool
+    {
+        return $this->hidden() || $this->inHiddenSection;
     }
 
     /** Did the administrator hide it themselves, through this plugin? */

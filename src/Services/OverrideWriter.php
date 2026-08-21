@@ -154,7 +154,26 @@ final class OverrideWriter
         return $written;
     }
 
-    /** Delete the override row: the node goes back to exactly what the catalog declares. */
+    /**
+     * Delete the override row: every stored decision about this node goes,
+     * INCLUDING its position.
+     *
+     * "Back to exactly what the application declares" is true of the node in
+     * isolation and NOT of where it lands, and the strings say so rather than
+     * promising otherwise. NavTree::reorderPartial() is partial-order-with-append
+     * — listed keys first in the order given, everything else after in declared
+     * order — so in a section the admin has reordered, this node is now the only
+     * sibling with no stored position and renders LAST. Reproduced: with all five
+     * `audience.*` items positioned 0-4, resetting `audience.segments` alone moved
+     * it from third to last.
+     *
+     * NOT REPAIRED BY TOUCHING THE SIBLINGS. Nulling the other rows' positions
+     * would make "reset one entry" silently discard the whole section's order,
+     * which is a far larger surprise than the one it fixes, and it would rewrite
+     * rows the admin did not select. `confirm.reset` and `form.reset_help` state
+     * the consequence instead; the admin re-drags the section if they want it
+     * back, which is the same one gesture either way.
+     */
     public function reset(NavSurface $surface, string $key): void
     {
         $row = $this->findRow($surface, $key);

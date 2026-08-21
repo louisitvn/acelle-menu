@@ -214,7 +214,11 @@
                     @else
                         <ul class="mn-rows" data-menu-rows>
                             @foreach ($node['items'] as $item)
-                                <li class="mn-row {{ $item->hidden() ? 'is-hidden-node' : '' }}"
+                                {{-- offMenu(), not hidden(): the row is dimmed when the
+                                     customer will not see it FOR ANY REASON, which
+                                     includes its whole section being tombstoned. The
+                                     badges still distinguish the two causes. --}}
+                                <li class="mn-row {{ $item->offMenu() ? 'is-hidden-node' : '' }}"
                                     data-menu-node
                                     data-menu-key="{{ $item->key }}"
                                     data-menu-group="{{ $group->key }}"
@@ -260,8 +264,17 @@
                                             <span class="mn-key">{{ $item->key }}</span>
                                         </div>
 
-                                        {{-- Printed verbatim. Never evaluated, never re-derived. --}}
-                                        @if ($item->gateSentence !== null)
+                                        {{-- Printed verbatim. Never evaluated, never re-derived.
+
+                                             SUPPRESSED inside a tombstoned section. The
+                                             sentence is core's and it is still TRUE of the
+                                             item's own gate — but the item does not render
+                                             at all, so printing "Always visible" next to it
+                                             states the opposite of what the customer sees.
+                                             The muted chip _badges prints says why instead.
+                                             Nothing is re-worded here: the sentence is shown
+                                             or it is not. --}}
+                                        @if ($item->gateSentence !== null && !$item->inHiddenSection)
                                             <div class="mn-gate">{{ $item->gateSentence }}</div>
                                         @endif
 

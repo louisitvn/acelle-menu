@@ -253,8 +253,33 @@ final class MenuCatalogReader
 
         $out = [];
 
+        // Whether the section currently being walked is tombstoned. The catalog
+        // arrives group-row-then-its-item-rows (the shape _tree.blade.php also
+        // relies on), so the group's answer is always known before its items.
+        //
+        // DERIVED HERE, NOT READ OFF THE ITEM. Core does not stamp the children
+        // of a hidden group, and it is right not to: a stamp would be a hide of
+        // its own and would leave the items behind when the group came back.
+        // But NavRenderer skips a tombstoned group BEFORE it looks at any item,
+        // so those items do not render — and without deriving it, the Manager
+        // drew each of them with its own gate sentence ("Always visible") while
+        // the customer saw none of them.
+        $sectionHidden = false;
+
         foreach ($catalog as $row) {
-            $out[] = $this->managerRow($row, $overrideByKey, $customByKey, $locale);
+            if ($row['is_group']) {
+                $sectionHidden = $row['hidden_by'] !== [];
+            }
+
+            $out[] = $this->managerRow(
+                $row,
+                $overrideByKey,
+                $customByKey,
+                $locale,
+                // A group is never "in" a hidden section: its own hide IS the
+                // section's, and reporting both would print the state twice.
+                inHiddenSection: !$row['is_group'] && $sectionHidden,
+            );
         }
 
         return $out;
@@ -265,8 +290,13 @@ final class MenuCatalogReader
      * @param  array<string, MenuOverride>   $overrideByKey
      * @param  array<string, MenuCustomItem> $customByKey
      */
-    private function managerRow(array $row, array $overrideByKey, array $customByKey, string $locale): ManagerRow
-    {
+    private function managerRow(
+        array $row,
+        array $overrideByKey,
+        array $customByKey,
+        string $locale,
+        bool $inHiddenSection = false,
+    ): ManagerRow {
         $key = $row['key'];
 
         $override = $overrideByKey[$key] ?? null;
@@ -309,6 +339,7 @@ final class MenuCatalogReader
             deprecatedKey: $override !== null && (string) $override->key !== $key,
             overrideId: $override === null ? null : (int) $override->id,
             customItemId: $custom === null ? null : (int) $custom->id,
+            inHiddenSection: $inHiddenSection,
         );
     }
 

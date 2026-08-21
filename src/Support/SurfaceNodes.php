@@ -103,6 +103,10 @@ final class SurfaceNodes
         // change to the rule in core is one grep — not a rule re-derived in
         // several files that would let the writer accept an edit NavTree::set()
         // then refuses at render.
+        //
+        // 'core' is safe to compare as a literal ONLY because index() has already
+        // refused the one value that would make this test disagree with the
+        // catalog's — see the NavTree::UNSTAMPED guard there.
         return !$row['is_group'] && $row['source'] !== 'core';
     }
 
@@ -189,12 +193,38 @@ final class SurfaceNodes
             /** @var list<string> $hiddenBy */
             $hiddenBy = $row['hidden_by'];
 
-            $index[(string) $row['key']] = [
-                'is_group' => (bool) $row['is_group'],
-                // Unstamped means core — the same invariant NavCatalog::sourceOf
-                // relies on. flatten() has already resolved it, so this cast
-                // records a type, it does not paper over a missing value.
-                'source'    => (string) $row['source'],
+            $key    = (string) $row['key'];
+            $source = (string) $row['source'];
+
+            if ($source === NavTree::UNSTAMPED) {
+                // UNREACHABLE, AND REFUSED RATHER THAN NORMALISED. The two
+                // projections of a node's origin do NOT agree on this one state:
+                // NavTree::flatten() names it (mid-chain an unstamped node is the
+                // running contributor's, not core), while NavCatalog::forManager()
+                // answers 'core' because it only ever reads a built tree. This
+                // class reads a built tree too — NavBuilder stamps the core
+                // catalog before the chain and re-stamps after every contributor —
+                // so an unstamped row here means that guarantee broke.
+                //
+                // Guessing would silently invert ruling D5: activeEditable()
+                // tests `source !== 'core'`, so an unstamped node would be
+                // reported EDITABLE by the form validator while the Manager row
+                // built from the catalog reports it read-only, and the writer
+                // would accept an edit NavTree::set() then refuses at render.
+                // That is the drift this class's docblock claims to have deleted,
+                // so it fails loudly instead.
+                throw new \LogicException(
+                    "Nav node '{$key}' on surface '{$surface->value}' came back from a BUILT tree with no "
+                    . 'source stamp. NavBuilder guarantees every node is stamped, so this is a core '
+                    . 'invariant breach, not a menu fault — the Menu Manager refuses to guess whether '
+                    . 'the node is core-owned, because that answer decides whether its highlight '
+                    . 'patterns are editable.'
+                );
+            }
+
+            $index[$key] = [
+                'is_group'  => (bool) $row['is_group'],
+                'source'    => $source,
                 'group_key' => (string) $row['group_key'],
                 'hidden_by' => $hiddenBy,
             ];

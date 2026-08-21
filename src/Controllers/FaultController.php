@@ -29,6 +29,14 @@ final class FaultController extends Controller
      * to hand an admin because closeMissing() refuses to touch a kind a build
      * cannot reproduce — a render-only fault is never closed by a run that
      * rendered nothing.
+     *
+     * THAT SAFETY IS A PROPERTY OF NavFaultKind::isBuildReproducible(), not of
+     * this button, and it held only by luck until W1.1: NavItemUnavailable was
+     * filed as MISSING_TARGET, which IS build-reproducible, so this button closed
+     * a fault that was still dropping an item from every customer's sidebar. If a
+     * future kind is raised from a render path, it must answer false there — see
+     * the doctrine on the enum. Nothing here needs to change for it; that is the
+     * point of keeping the rule in one place.
      */
     public function recheck(FaultActionRequest $request): RedirectResponse
     {

@@ -74,6 +74,7 @@ return array (
     'tree.source_plugin'             => 'From :slug',
     'tree.source_custom'             => 'Added by you',
     'tree.hidden_by'                 => 'Hidden by :who',
+    'tree.in_hidden_section'         => 'In a hidden section',
     'tree.declared_label'            => 'Originally: :label',
     'tree.highlights_on_label'       => 'Highlights on:',
     'tree.highlights_none'           => 'no paths',
@@ -123,7 +124,7 @@ return array (
     'confirm.title'                  => 'Are you sure?',
     'confirm.ok'                     => 'Yes, continue',
     'confirm.cancel'                 => 'Cancel',
-    'confirm.reset'                  => 'This removes your customisation. The entry goes back to exactly what the application declares.',
+    'confirm.reset'                  => 'This removes your customisation of this entry. If you have reordered its section, the entry moves to the end of it.',
     'confirm.delete_override'        => 'This deletes the customisation. The entry it pointed at no longer exists, so nothing else changes.',
     'confirm.delete_custom'          => 'This deletes the entry you created. It disappears from the menu for everyone.',
     'confirm.resolve_fault'          => 'This marks the problem as handled. It comes back if the menu reports it again.',
@@ -188,7 +189,7 @@ return array (
     'form.enabled'                   => 'Enabled',
     'form.enabled_help'              => 'Turning this off removes the entry from the menu without deleting what you configured.',
 
-    'form.reset_help'                => 'Removes every change you made to this entry and restores what the application declares.',
+    'form.reset_help'                => 'Removes every change you made to this entry, its saved position included. In a section you have reordered, entries with no saved position come last, so this entry moves to the end.',
     'form.delete_help'               => 'Deletes this entry permanently.',
 
     // ── Errors printed next to a control ─────────────────────────────────────

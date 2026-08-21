@@ -58,6 +58,20 @@
     </span>
 @endforeach
 
+{{-- INHERITED, and muted because there is nothing to do to THIS row: the item
+     is not hidden, its section is, and NavRenderer drops a tombstoned group
+     before it looks at a single item inside it. Without this chip the row read
+     "Always visible" while the customer saw nothing — the anomaly that looks
+     like a normal state. Un-hiding this item would not bring the section back,
+     which is exactly why it is not folded into the badges above and why
+     unhideable() stays keyed to the row's OWN hiddenBy. --}}
+@if ($row->inHiddenSection)
+    <span class="mc-badge mc-badge-default mc-badge-sm">
+        @include('refactor.components.icons.mc-icon', ['icon' => 'eye-off', 'size' => 12])
+        {{ trans('menu::messages.tree.in_hidden_section') }}
+    </span>
+@endif
+
 @if ($row->renamed)
     <span class="mc-badge mc-badge-outline mc-badge-sm">{{ trans('menu::messages.tree.renamed') }}</span>
 @endif

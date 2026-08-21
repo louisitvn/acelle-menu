@@ -40,10 +40,19 @@ return new class extends Migration
             //   after   — NavTree::insertAfter  / insertGroupAfter   (anchor = sibling)
             //   before  — NavTree::insertBefore / insertGroupBefore  (anchor = sibling)
             //   append  — NavTree::appendToGroup (anchor = group) | appendGroup (anchor = '')
-            //   prepend — NavTree::prependToGroup (anchor = group). NOT valid for a group:
-            //             core ships no prependGroup() — CORE API GAPS #5 — so the writer
-            //             refuses the combination with a named error rather than silently
-            //             degrading it to 'append'.
+            //   prepend — NavTree::prependToGroup (item, anchor = group)
+            //             | prependGroup (group, anchor = '')
+            //
+            // SUPERSEDED BY W1.1. This comment used to read "NOT valid for a group: core
+            // ships no prependGroup() — CORE API GAPS #5 — so the writer refuses the
+            // combination". Core ships NavTree::prependGroup() now, and it is the primitive
+            // behind exactly that placement (OverrideApplier, Placement::Prepend arm); the
+            // refusal and its error string are deleted. The sentence is corrected in place
+            // rather than left standing with a marker: the project rule that a ran migration
+            // is immutable is about DDL, and a comment performs no schema operation, cannot
+            // re-run differently and cannot abort an upgrade. A false rule left in the file
+            // a future author reads first is how a workaround gets re-implemented after its
+            // cause is gone.
             $table->string('placement', 16);
 
             // '' rather than NULL for "end of surface" — same rationale as
@@ -60,9 +69,18 @@ return new class extends Migration
             $table->string('icon', 64)->nullable();
 
             // 'internal' | 'external'. NULL only when is_group = true.
-            // 'route' is DEFERRED: a RouteNotFoundException out of a url closure is not a
-            // NavContributionException, so NavRenderer does not isolate it and one dead
-            // route name would 500 every customer page (CORE API GAPS #4).
+            //
+            // 'route' is still not offered, but SUPERSEDED BY W1.1 AS TO THE REASON. This
+            // comment used to say it was deferred because "a RouteNotFoundException out of
+            // a url closure is not a NavContributionException, so NavRenderer does not
+            // isolate it and one dead route name would 500 every customer page". Core now
+            // ships App\Services\Nav\Exceptions\NavItemUnavailable, the sanctioned seam for
+            // exactly that: a contributor catches its own RouteNotFoundException and
+            // re-throws NavItemUnavailable, and the renderer drops the ONE item, records an
+            // ITEM_UNAVAILABLE fault against it and renders the rest. So 'route' is deferred
+            // on SCOPE — nobody has asked for it and it needs its own picker and validation
+            // rule — not on capability. Corrected in place: see the placement comment above
+            // for why editing a comment in a ran migration is not the immutability rule.
             $table->string('url_kind', 16)->nullable();
             $table->text('url_value')->nullable();
 
