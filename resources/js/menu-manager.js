@@ -1,0 +1,586 @@
+/**
+ * Menu Manager — the admin page's only script.
+ *
+ * Served by `plugin.acelle.menu.asset.js`; loaded from the parent view's
+ * @section('scripts'). No partial on this page carries a <script> tag.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * WHAT THIS FILE IS, AND IS NOT
+ *
+ * It is an ENHANCEMENT. Every control it touches already works without it:
+ *
+ *   · ↑ / ↓ are real <button type="submit"> controls that post
+ *     move_up=<key> / move_down=<key> together with the current order, and the
+ *     server performs the single-step move;
+ *   · Save order is a real submit;
+ *   · Edit / Item settings are real links to real pages.
+ *
+ * With this file present, ↑ / ↓ move the row in the DOM instead of round-
+ * tripping, drag-and-drop is layered on for pointer users, and the order is
+ * still saved by ONE explicit Save order POST. Nothing here posts on drop:
+ * a half-applied ordering must not be reachable.
+ *
+ * KEYBOARD FIRST. The ↑ / ↓ buttons are the primary control, focusable and
+ * operable by Enter or Space, and focus follows the row it moved. The drag
+ * handle is aria-hidden, has no tabindex, and is not even displayed until this
+ * script marks the tree ready — a drag affordance that cannot drag is worse
+ * than none.
+ *
+ * ORDER IS READ FROM THE DOM, NEVER FROM A PARALLEL LIST. Each node carries its
+ * own `<input type="hidden" name="ordered_keys[]">` INSIDE it, so moving the
+ * node moves its slot in the payload. There is no second array to drift.
+ *
+ * Public surface (mirrors ChannelPriorityLadder.js):
+ *   window.McMenuManager.mount(root)       the tree page
+ *   window.McMenuManager.mountForm(scope)  a form, in the side panel or a page
+ * Both are idempotent; re-mounting is a no-op.
+ */
+(function () {
+    'use strict';
+
+    /* ===================================================================== */
+    /*  Small helpers                                                        */
+    /* ===================================================================== */
+
+    /** @returns {HTMLElement[]} */
+    function nodesIn(container) {
+        return Array.prototype.slice.call(container.querySelectorAll(':scope > [data-menu-node]'));
+    }
+
+    /** The container whose direct [data-menu-node] children are the ordered set. */
+    function scopeOf(node) {
+        return node.parentNode;
+    }
+
+    function keysOf(container) {
+        return nodesIn(container).map(function (n) { return n.getAttribute('data-menu-key'); }).join('\u0000');
+    }
+
+    /**
+     * The order bar that owns a container.
+     *
+     * Items: the bar lives inside the same <form> as the row list.
+     * Groups: the bar is the out-of-line `.mn-groups-order-bar`, a sibling of
+     *         the tree — there is no shared ancestor <form> to walk up to,
+     *         which is exactly why the two cases are looked up differently
+     *         rather than through one clever selector that would silently pick
+     *         the wrong bar.
+     */
+    function orderBarFor(container, root) {
+        var form = container.closest('form[data-menu-item-order]');
+
+        if (form) {
+            return form.querySelector('[data-menu-order-bar]');
+        }
+
+        return root.querySelector('[data-menu-order-scope="groups"]');
+    }
+
+    /* ===================================================================== */
+    /*  Dirty tracking — one explicit save, and a visible reason to press it  */
+    /* ===================================================================== */
+
+    /** @type {WeakMap<Element, string>} container → key order as first rendered */
+    var pristine = new WeakMap();
+
+    function markPristine(container) {
+        pristine.set(container, keysOf(container));
+    }
+
+    function refreshDirty(container, root) {
+        var bar = orderBarFor(container, root);
+
+        if (!bar) {
+            return;
+        }
+
+        var note = bar.querySelector('[data-menu-order-note]');
+        var dirty = pristine.get(container) !== keysOf(container);
+
+        bar.setAttribute('data-menu-dirty', dirty ? '1' : '0');
+
+        if (note) {
+            note.textContent = bar.getAttribute(dirty ? 'data-menu-note-dirty' : 'data-menu-note-clean') || note.textContent;
+        }
+    }
+
+    function anythingDirty(root) {
+        return Array.prototype.some.call(
+            root.querySelectorAll('[data-menu-order-bar]'),
+            function (bar) { return bar.getAttribute('data-menu-dirty') === '1'; }
+        );
+    }
+
+    /* ===================================================================== */
+    /*  Boundary state on the nudge buttons                                  */
+    /* ===================================================================== */
+
+    /**
+     * A node's OWN nudge button.
+     *
+     * Scoped by `data-menu-move-for` rather than by a bare descendant query: a
+     * group card contains its own ↑/↓ AND every one of its items', so a plain
+     * node.querySelector('[data-menu-move="up"]') would depend on document
+     * order to pick the right one. Quoting the key needs no escaping because
+     * NavKey's grammar admits neither a quote nor a backslash.
+     */
+    function moveButton(node, direction) {
+        var key = node.getAttribute('data-menu-key');
+
+        return node.querySelector(
+            '[data-menu-move="' + direction + '"][data-menu-move-for="' + key + '"]'
+        );
+    }
+
+    /**
+     * Disable ↑ on the first node and ↓ on the last, so a keyboard user is not
+     * told a move happened when it did not. Without this script the server
+     * clamps instead — a no-op move, not an error.
+     */
+    function refreshBoundaries(container) {
+        var nodes = nodesIn(container);
+
+        nodes.forEach(function (node, index) {
+            var up = moveButton(node, 'up');
+            var down = moveButton(node, 'down');
+
+            if (up) {
+                up.disabled = index === 0;
+            }
+
+            if (down) {
+                down.disabled = index === nodes.length - 1;
+            }
+        });
+    }
+
+    /* ===================================================================== */
+    /*  Moving                                                               */
+    /* ===================================================================== */
+
+    function flash(node) {
+        node.classList.add('is-just-moved');
+        window.setTimeout(function () { node.classList.remove('is-just-moved'); }, 900);
+    }
+
+    /**
+     * @param {HTMLElement} node
+     * @param {'up'|'down'} direction
+     * @returns {boolean} whether anything moved
+     */
+    function nudge(node, direction) {
+        var container = scopeOf(node);
+        var siblings = nodesIn(container);
+        var index = siblings.indexOf(node);
+
+        if (direction === 'up') {
+            if (index <= 0) {
+                return false;
+            }
+
+            container.insertBefore(node, siblings[index - 1]);
+
+            return true;
+        }
+
+        if (direction === 'down') {
+            if (index === -1 || index >= siblings.length - 1) {
+                return false;
+            }
+
+            // insertBefore(nextSibling.nextSibling) is the standard "move after
+            // the next one"; when the next one is last, the reference is null
+            // and the node is appended, which is the same result.
+            container.insertBefore(node, siblings[index + 1].nextSibling);
+
+            return true;
+        }
+
+        // Total over the two directions this function accepts. An unknown third
+        // value is a bug in the markup, and throwing names it at the callsite
+        // instead of quietly doing nothing.
+        throw new Error('[menu] unknown move direction: ' + direction);
+    }
+
+    /* ===================================================================== */
+    /*  Drag and drop — pointer sugar over the same DOM move                 */
+    /* ===================================================================== */
+
+    function bindDragAndDrop(root) {
+        /** @type {HTMLElement|null} */
+        var dragging = null;
+
+        // Only the handle starts a drag: making whole rows draggable steals
+        // text selection and click-to-focus from every control inside them.
+        root.addEventListener('mousedown', function (e) {
+            var handle = e.target.closest('[data-menu-handle]');
+
+            if (!handle) {
+                return;
+            }
+
+            var node = handle.closest('[data-menu-node]');
+
+            if (node) {
+                node.setAttribute('draggable', 'true');
+            }
+        });
+
+        root.addEventListener('mouseup', function () {
+            root.querySelectorAll('[data-menu-node][draggable]').forEach(function (n) {
+                n.removeAttribute('draggable');
+            });
+        });
+
+        root.addEventListener('dragstart', function (e) {
+            var node = e.target.closest('[data-menu-node]');
+
+            if (!node) {
+                return;
+            }
+
+            dragging = node;
+            node.classList.add('is-dragging');
+
+            // Firefox refuses to start a drag without transferred data.
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', node.getAttribute('data-menu-key'));
+        });
+
+        root.addEventListener('dragover', function (e) {
+            if (!dragging) {
+                return;
+            }
+
+            var over = e.target.closest('[data-menu-node]');
+
+            if (!over || over === dragging) {
+                return;
+            }
+
+            // A drop is only accepted inside the SAME container. Dragging an
+            // item into a different group is deliberately not a gesture here:
+            // that is a `move`, it is stored in a different column, and it has
+            // its own explicit "Move to group" field. Silently turning a drag
+            // into a move would make two different stored states look like one.
+            if (scopeOf(over) !== scopeOf(dragging)) {
+                return;
+            }
+
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+
+            var box = over.getBoundingClientRect();
+            var before = (e.clientY - box.top) < (box.height / 2);
+
+            over.classList.toggle('is-drop-target-before', before);
+            over.classList.toggle('is-drop-target', !before);
+        });
+
+        root.addEventListener('dragleave', function (e) {
+            var over = e.target.closest('[data-menu-node]');
+
+            if (over) {
+                over.classList.remove('is-drop-target', 'is-drop-target-before');
+            }
+        });
+
+        root.addEventListener('drop', function (e) {
+            if (!dragging) {
+                return;
+            }
+
+            var over = e.target.closest('[data-menu-node]');
+
+            if (!over || over === dragging || scopeOf(over) !== scopeOf(dragging)) {
+                return;
+            }
+
+            e.preventDefault();
+
+            var container = scopeOf(over);
+            var box = over.getBoundingClientRect();
+            var before = (e.clientY - box.top) < (box.height / 2);
+
+            container.insertBefore(dragging, before ? over : over.nextSibling);
+
+            over.classList.remove('is-drop-target', 'is-drop-target-before');
+            flash(dragging);
+
+            refreshBoundaries(container);
+            refreshDirty(container, root);
+        });
+
+        root.addEventListener('dragend', function () {
+            if (dragging) {
+                dragging.classList.remove('is-dragging');
+                dragging.removeAttribute('draggable');
+                dragging = null;
+            }
+
+            root.querySelectorAll('.is-drop-target, .is-drop-target-before').forEach(function (n) {
+                n.classList.remove('is-drop-target', 'is-drop-target-before');
+            });
+        });
+    }
+
+    /* ===================================================================== */
+    /*  mount() — the tree page                                              */
+    /* ===================================================================== */
+
+    function mount(root) {
+        if (!root || root.dataset.menuMounted === '1') {
+            return;
+        }
+
+        root.dataset.menuMounted = '1';
+
+        var tree = root.querySelector('[data-menu-tree]');
+
+        if (!tree) {
+            return;   // an empty menu renders the empty state and no tree
+        }
+
+        // Reveal the drag handles. They are display:none until this attribute
+        // lands, so a script that failed to load leaves no dead affordance.
+        tree.setAttribute('data-menu-dnd-ready', '1');
+
+        // Every ordered container: each group's row list, plus the tree itself
+        // (whose direct [data-menu-node] children are the group cards).
+        var containers = [tree].concat(
+            Array.prototype.slice.call(root.querySelectorAll('[data-menu-rows]'))
+        );
+
+        containers.forEach(function (container) {
+            markPristine(container);
+            refreshBoundaries(container);
+            refreshDirty(container, root);
+        });
+
+        // ── Keyboard / click nudging ──────────────────────────────────────
+        root.addEventListener('click', function (e) {
+            var button = e.target.closest('[data-menu-move]');
+
+            if (!button || button.disabled) {
+                return;
+            }
+
+            var node = button.closest('[data-menu-node]');
+
+            if (!node) {
+                return;
+            }
+
+            // Only now do we take over from the server. preventDefault() also
+            // suppresses the global button spinner, which is correct: no
+            // request is being made.
+            e.preventDefault();
+
+            var container = scopeOf(node);
+
+            if (nudge(node, button.getAttribute('data-menu-move'))) {
+                flash(node);
+                refreshBoundaries(container);
+                refreshDirty(container, root);
+
+                // Focus follows the row. Re-querying rather than reusing the
+                // captured reference because refreshBoundaries() may have just
+                // disabled this very button at its new boundary position, in
+                // which case focus goes to its partner instead of nowhere.
+                var again = moveButton(node, button.getAttribute('data-menu-move'));
+
+                if (again && !again.disabled) {
+                    again.focus();
+                } else {
+                    var partner = moveButton(node, button.getAttribute('data-menu-move') === 'up' ? 'down' : 'up');
+
+                    if (partner && !partner.disabled) {
+                        partner.focus();
+                    }
+                }
+            }
+        });
+
+        bindDragAndDrop(root);
+
+        // ── The unsaved-order guard ───────────────────────────────────────
+        // Reordering is DOM-local until Save order is pressed; leaving the page
+        // would throw it away with no trace. One explicit save deserves one
+        // explicit warning.
+        window.addEventListener('beforeunload', function (e) {
+            if (!anythingDirty(root)) {
+                return undefined;
+            }
+
+            e.preventDefault();
+            e.returnValue = '';   // the only wording modern browsers honour
+
+            return '';
+        });
+
+        // Submitting an order form IS the save, so the guard must not fire for
+        // it. Clearing the baseline on submit rather than on response, because
+        // the page navigates away and never gets a response to listen for.
+        root.addEventListener('submit', function (e) {
+            var form = e.target;
+
+            if (!(form instanceof HTMLFormElement)) {
+                return;
+            }
+
+            containers.forEach(function (container) { markPristine(container); });
+            root.querySelectorAll('[data-menu-order-bar]').forEach(function (bar) {
+                bar.setAttribute('data-menu-dirty', '0');
+            });
+        });
+    }
+
+    /* ===================================================================== */
+    /*  mountForm() — the node form and the custom item/group form           */
+    /* ===================================================================== */
+
+    /** Radio cards need their .active class kept in sync (UI.md wiring). */
+    function bindRadioCards(scope) {
+        scope.querySelectorAll('.mc-radio-cards').forEach(function (group) {
+            if (group.dataset.menuBound === '1') {
+                return;
+            }
+
+            group.dataset.menuBound = '1';
+
+            group.addEventListener('change', function (e) {
+                var input = e.target.closest('.mc-radio-card-input');
+
+                if (!input) {
+                    return;
+                }
+
+                group.querySelectorAll('.mc-radio-card').forEach(function (card) {
+                    card.classList.remove('active');
+                });
+
+                if (input.checked) {
+                    input.closest('.mc-radio-card').classList.add('active');
+                }
+            });
+        });
+    }
+
+    /**
+     * Keep the anchor choices consistent with the placement.
+     *
+     * The rules are the server's, restated here so an admin is not offered a
+     * combination that will be refused:
+     *   after / before  → any node; "the end of the menu" is not an anchor
+     *   append (item)   → a section
+     *   append (section)→ the end of the menu, and nothing else
+     *   prepend (item)  → a section
+     *   prepend (section)→ the START of the menu, and nothing else. Mirrors
+     *                     append (section) exactly; both name no sibling. The
+     *                     option used to be disabled in the markup, because the
+     *                     platform shipped prependToGroup() for items and no
+     *                     prependGroup() for sections.
+     *
+     * Options are DISABLED, never removed: a removed option would take the
+     * stored value with it and silently rewrite what the admin had chosen.
+     */
+    function applyAnchorRules(form) {
+        var placement = form.querySelector('[data-menu-placement]');
+        var anchor = form.querySelector('[data-menu-anchor]');
+
+        if (!placement || !anchor) {
+            return;
+        }
+
+        var isGroup = form.getAttribute('data-menu-is-group') === '1';
+        var mode = placement.value;
+
+        Array.prototype.forEach.call(anchor.options, function (option) {
+            var isSurfaceEnd = option.value === '';
+            var isGroupNode = option.getAttribute('data-menu-anchor-is-group') === '1';
+            var allowed;
+
+            if (mode === 'after' || mode === 'before') {
+                allowed = !isSurfaceEnd;
+            } else if (mode === 'append') {
+                allowed = isGroup ? isSurfaceEnd : (!isSurfaceEnd && isGroupNode);
+            } else if (mode === 'prepend') {
+                allowed = isGroup ? isSurfaceEnd : (!isSurfaceEnd && isGroupNode);
+            } else {
+                // The <select> is a closed list; anything else means the markup
+                // and this function have drifted apart, and that must be loud.
+                throw new Error('[menu] unknown placement: ' + mode);
+            }
+
+            option.disabled = !allowed;
+            option.hidden = !allowed;
+        });
+
+        // If the stored selection just became invalid, land on the first thing
+        // that is valid rather than leaving a disabled option selected — a
+        // disabled selected option submits its value and the server would
+        // reject it with no hint of why.
+        if (anchor.selectedOptions.length && anchor.selectedOptions[0].disabled) {
+            var firstAllowed = Array.prototype.find.call(anchor.options, function (o) { return !o.disabled; });
+
+            anchor.value = firstAllowed ? firstAllowed.value : '';
+        }
+    }
+
+    /** Swap the address help line between the two link kinds. */
+    function applyUrlKindHelp(form) {
+        var checked = form.querySelector('[data-menu-url-kind] .mc-radio-card-input:checked');
+        var help = form.querySelector('[data-menu-url-help]');
+
+        if (!checked || !help) {
+            return;
+        }
+
+        var text = help.getAttribute('data-menu-url-help-' + checked.value);
+
+        if (text) {
+            help.textContent = text;
+        }
+    }
+
+    function mountForm(scope) {
+        if (!scope) {
+            return;
+        }
+
+        // The tag input renders its chips from data-value, so it has to be
+        // initialised every time a form is injected — including into the side
+        // panel, which replaces its body wholesale.
+        if (window.McTagInput && typeof window.McTagInput.initAll === 'function') {
+            window.McTagInput.initAll(scope);
+        }
+
+        bindRadioCards(scope);
+
+        var form = scope.querySelector('[data-menu-custom-form]');
+
+        if (!form || form.dataset.menuBound === '1') {
+            return;
+        }
+
+        form.dataset.menuBound = '1';
+
+        applyAnchorRules(form);
+        applyUrlKindHelp(form);
+
+        form.addEventListener('change', function (e) {
+            if (e.target.closest('[data-menu-placement]')) {
+                applyAnchorRules(form);
+            }
+
+            if (e.target.closest('[data-menu-url-kind]')) {
+                applyUrlKindHelp(form);
+            }
+        });
+    }
+
+    window.McMenuManager = {
+        mount: mount,
+        mountForm: mountForm,
+    };
+})();

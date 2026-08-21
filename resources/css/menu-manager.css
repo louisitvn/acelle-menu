@@ -1,0 +1,456 @@
+/* ============================================================================
+ * Menu Manager — plugin-scoped layout glue.
+ *
+ * EVERY colour, radius, spacing and font size below is a `var(--token)` from
+ * the host's public/refactor/css/variables.css. There is not one hard-coded
+ * colour in this file, which is also why dark mode needs no rules here: the
+ * host redefines the same tokens under [data-theme="dark"], so every surface
+ * below flips with it.
+ *
+ * Scope: the `mn-` prefix is this plugin's alone. Anything that already exists
+ * as an `mc-*` component (card, badge, chip, button, alert, form control,
+ * table cell helper) is USED, never restyled — the rules below only do the
+ * cross-component layout the catalog does not provide: the tree rows, the
+ * drag affordance, and the read-only "highlights on" strip.
+ *
+ * Served by `plugin.acelle.menu.asset.css` (see the note in
+ * manager/index.blade.php) and cache-busted on the plugin version.
+ * ========================================================================= */
+
+/* --------------------------------------------------------------------------
+ * Surface tabs. `.mc-tab-btn` is authored for <button>; these are <a> because
+ * each surface is its own URL (no client-side pane switching), so the only
+ * addition is killing the anchor underline.
+ * ----------------------------------------------------------------------- */
+.mn-surface-tabs {
+    margin-bottom: var(--space-5);
+}
+
+.mn-surface-tabs .mc-tab-btn {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.mn-surface-tabs .mc-tab-btn:hover {
+    text-decoration: none;
+}
+
+/* --------------------------------------------------------------------------
+ * Doctrine + limitation notes stack directly under the header.
+ * ----------------------------------------------------------------------- */
+.mn-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+/* --------------------------------------------------------------------------
+ * The tree.
+ * ----------------------------------------------------------------------- */
+.mn-tree {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.mn-group {
+    /* mc-card supplies bg, border, radius and shadow. Padding is reset to 0
+       because the group header and the row list manage their own gutters and
+       the rows need to run edge to edge for the hover band to read as a row. */
+    padding: 0;
+    overflow: hidden;
+}
+
+.mn-group.is-hidden-node {
+    border-style: dashed;
+}
+
+.mn-group-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: var(--space-px) solid var(--color-border);
+    background: var(--color-bg-subtle);
+}
+
+.mn-group-head-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.mn-group-name {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.mn-group-name.is-unnamed {
+    color: var(--color-text-muted);
+    font-style: italic;
+    font-weight: var(--weight-medium);
+}
+
+/* --------------------------------------------------------------------------
+ * Rows.
+ * ----------------------------------------------------------------------- */
+.mn-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mn-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3-5) var(--space-5);
+    border-bottom: var(--space-px) solid var(--color-border);
+    transition: background var(--transition-fast);
+}
+
+.mn-row:last-child {
+    border-bottom: none;
+}
+
+.mn-row:hover,
+.mn-row:focus-within {
+    background: var(--color-hover-bg);
+}
+
+/* A hidden node stays fully listed and fully editable — it is dimmed, never
+   removed, because un-hiding it is the whole point of listing it. */
+.mn-row.is-hidden-node .mn-row-name,
+.mn-group-head.is-hidden-node .mn-group-name {
+    color: var(--color-text-muted);
+}
+
+.mn-row-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.mn-row-icon {
+    flex: 0 0 auto;
+    width: var(--space-8);
+    height: var(--space-8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-input);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    margin-top: var(--space-0-5);
+}
+
+.mn-row-name {
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.mn-row-original {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * The key, and the read-only "highlights on" strip. Both are literal strings
+ * an operator may have to quote to support, so both are monospace.
+ * ----------------------------------------------------------------------- */
+.mn-key {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    background: var(--color-bg-subtle);
+    border: var(--space-px) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0 var(--space-1-5);
+    word-break: break-all;
+}
+
+.mn-gate {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    line-height: var(--leading-normal);
+}
+
+.mn-active {
+    font-size: var(--text-xs);
+    color: var(--color-text-disabled);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1-5);
+}
+
+.mn-active code {
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+    word-break: break-all;
+}
+
+/* --------------------------------------------------------------------------
+ * Row / group action cluster.
+ * ----------------------------------------------------------------------- */
+.mn-row-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.mn-move {
+    /* Square nudge button. mc-btn supplies the chrome, focus ring and the
+       automatic spinner; only the square footprint is added here. */
+    width: var(--space-8);
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+}
+
+.mn-move[disabled] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+ * Drag affordance. Pointer-only sugar layered on top of the keyboard path —
+ * the handle is aria-hidden and carries no tabindex precisely because the
+ * ↑/↓ buttons next to it are the accessible, no-JS control.
+ * ----------------------------------------------------------------------- */
+.mn-handle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-6);
+    height: var(--space-6);
+    margin-top: var(--space-0-5);
+    color: var(--color-text-disabled);
+    border-radius: var(--radius-sm);
+    cursor: grab;
+}
+
+.mn-handle:hover {
+    color: var(--color-text-muted);
+    background: var(--color-bg-subtle);
+}
+
+/* Without JS the handle cannot do anything, so it is not shown at all until
+   menu-manager.js marks the root. No dead affordance. */
+.mn-tree:not([data-menu-dnd-ready]) .mn-handle {
+    display: none;
+}
+
+.mn-row.is-dragging,
+.mn-group.is-dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+}
+
+.mn-row.is-drop-target {
+    box-shadow: inset 0 calc(var(--space-0-5) * -1) 0 0 var(--color-teal);
+}
+
+.mn-row.is-drop-target-before {
+    box-shadow: inset 0 var(--space-0-5) 0 0 var(--color-teal);
+}
+
+.mn-group.is-drop-target {
+    box-shadow: 0 0 0 var(--space-0-5) var(--color-teal);
+}
+
+/* The row that was just nudged, so a keyboard user can see what moved. */
+.mn-row.is-just-moved,
+.mn-group.is-just-moved > .mn-group-head {
+    background: var(--color-teal-light);
+}
+
+/* --------------------------------------------------------------------------
+ * Order footer — the single explicit save per scope.
+ * ----------------------------------------------------------------------- */
+.mn-order-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-bg-subtle);
+    border-top: var(--space-px) solid var(--color-border);
+}
+
+.mn-order-bar-note {
+    margin-right: auto;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.mn-order-bar[data-menu-dirty="1"] .mn-order-bar-note {
+    color: var(--color-warning);
+    font-weight: var(--weight-medium);
+}
+
+.mn-groups-order-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+ * Needs attention.
+ * ----------------------------------------------------------------------- */
+.mn-attention-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4) 0;
+    border-bottom: var(--space-px) solid var(--color-border);
+}
+
+.mn-attention-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.mn-attention-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+}
+
+.mn-attention-text {
+    font-size: var(--text-base);
+    color: var(--color-text);
+    line-height: var(--leading-normal);
+}
+
+.mn-attention-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.mn-attention-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+.mn-attention-actions form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.mn-attention-actions .mc-form-select {
+    max-width: 18rem;
+}
+
+.mn-attention-icon {
+    flex: 0 0 auto;
+    margin-top: var(--space-0-5);
+}
+
+.mn-attention-icon.is-error {
+    color: var(--color-error);
+}
+
+.mn-attention-icon.is-warning {
+    color: var(--color-warning);
+}
+
+/* --------------------------------------------------------------------------
+ * Forms (side panel body and the no-JS full-page fallback share this).
+ * ----------------------------------------------------------------------- */
+.mn-form-locales {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.mn-form-readonly {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
+    background: var(--color-bg-subtle);
+    border: var(--space-px) dashed var(--color-border-strong);
+    border-radius: var(--radius-input);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+}
+
+.mn-form-danger-zone {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: var(--space-px) solid var(--color-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.mn-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+}
+
+/* Fields the current kind does not use are removed from the tab order, not
+   just visually hidden, so a keyboard user never lands in a dead field. */
+.mn-when-hidden {
+    display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Narrow screens: the action cluster drops under the text instead of
+ * squeezing the label to two characters.
+ * ----------------------------------------------------------------------- */
+@media (max-width: 767px) {
+    .mn-row,
+    .mn-group-head {
+        flex-wrap: wrap;
+    }
+
+    .mn-row-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .mn-order-bar {
+        flex-wrap: wrap;
+    }
+
+    .mn-order-bar-note {
+        width: 100%;
+        margin-right: 0;
+    }
+}

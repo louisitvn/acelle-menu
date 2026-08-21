@@ -1,0 +1,74 @@
+{{--
+    The state badge cluster for one node. Shared by group headers and item rows
+    so the two can never drift apart.
+
+    PURE HTML, no <script> — same reason as _tree.blade.php.
+
+    INPUT:
+      $row  \Acelle\Menu\Dto\ManagerRow
+
+    Ordering is deliberate: WHERE it came from first (it never changes), then
+    what the admin did to it (hidden / renamed / moved), then the one condition
+    that needs action (a key the menu has renamed underneath the override).
+--}}
+
+@php
+    /**
+     * Source is a total three-way split — 'core', this plugin's own slug, or
+     * some other contributor's slug. There is no fourth case and no default
+     * arm: an unstamped node is already normalised to 'core' by
+     * NavCatalog::sourceOf() before it reaches here.
+     */
+    $sourceIsCore   = $row->source === 'core';
+    $sourceIsCustom = $row->isCustom;
+@endphp
+
+@if ($sourceIsCore)
+    <span class="mc-badge mc-badge-default mc-badge-sm">{{ trans('menu::messages.tree.source_core') }}</span>
+@elseif ($sourceIsCustom)
+    <span class="mc-badge mc-badge-teal mc-badge-sm">{{ trans('menu::messages.tree.source_custom') }}</span>
+@else
+    <span class="mc-badge mc-badge-purple mc-badge-sm">
+        {{ trans('menu::messages.tree.source_plugin', ['slug' => $row->source]) }}
+    </span>
+@endif
+
+{{-- Two different hides, two different badges — but BOTH are now reversible
+     from this screen, and the second one NAMES the contributor.
+
+     hiddenByAdmin()   the admin's own stored hide. Grey, edited here.
+     hiddenByOthers()  every OTHER contributor that tombstoned this node, read
+                       straight off CatalogRow.hidden_by. Amber, and the chip
+                       design §8.4 point 6 asked for: it says who, and the edit
+                       form offers "always shown" to overrule them, because the
+                       Menu Manager runs last. Before core's hide() tombstoned,
+                       neither half of that was possible and this badge could
+                       only state a fact the admin could do nothing about. --}}
+@if ($row->hiddenByAdmin())
+    <span class="mc-badge mc-badge-outline mc-badge-sm">
+        @include('refactor.components.icons.mc-icon', ['icon' => 'eye-off', 'size' => 12])
+        {{ trans('menu::messages.tree.hidden') }}
+    </span>
+@endif
+
+@foreach ($row->hiddenByOthers() as $hider)
+    <span class="mc-badge mc-badge-orange mc-badge-sm">
+        @include('refactor.components.icons.mc-icon', ['icon' => 'eye-off', 'size' => 12])
+        {{ trans('menu::messages.tree.hidden_by', ['who' => $hider]) }}
+    </span>
+@endforeach
+
+@if ($row->renamed)
+    <span class="mc-badge mc-badge-outline mc-badge-sm">{{ trans('menu::messages.tree.renamed') }}</span>
+@endif
+
+@if ($row->moved)
+    <span class="mc-badge mc-badge-outline mc-badge-sm">{{ trans('menu::messages.tree.moved') }}</span>
+@endif
+
+@if ($row->deprecatedKey)
+    {{-- Amber, not red: the customisation still WORKS — core resolved the alias
+         for it. The action is "rewrite it before the next major", which the
+         Needs-attention panel spells out in full. --}}
+    <span class="mc-badge mc-badge-orange mc-badge-sm">{{ trans('menu::messages.tree.deprecated_key') }}</span>
+@endif

@@ -1,0 +1,20 @@
+{
+    "name": "acelle/menu",
+    "title": "Menu Manager",
+    "version": "1.0.0",
+    "app_version": "4.0.24",
+    "description": "Reorder, rename, hide and extend the application menus without writing code.",
+    "autoload": {
+        "psr-4": {
+            "Acelle\\Menu\\": "src/"
+        }
+    },
+    "extra": {
+        "setting-route": "\\Acelle\\Menu\\Controllers\\DashboardController@index",
+        "laravel": {
+            "providers": [
+                "Acelle\\Menu\\ServiceProvider"
+            ]
+        }
+    }
+}
