@@ -243,6 +243,21 @@ final class OverrideWriter
     // Guards
     // ─────────────────────────────────────────────────────────────────────────
 
+    /**
+     * The map must be storable AS A MAP; which keys it carries is not this
+     * method's question.
+     *
+     * A key here is either a locale code or LabelMap::EVERY_LANGUAGE ('*'), and
+     * both are stored the same way — NavTree::relabelLiteral() accepts any
+     * non-empty string key, so nothing about '*' needs special handling on the
+     * way to the column. Whether a key names a language this installation has
+     * enabled is UpdateNodeRequest's question, asked where the admin can be told
+     * which box is wrong.
+     *
+     * What IS refused here is the shape core refuses: a map that is empty, or
+     * one holding a blank value. Both would make relabelLiteral() throw on every
+     * render, which rolls back the entire Menu Manager contribution.
+     */
     private function assertLabelsStorable(OverrideEdit $edit): void
     {
         if ($edit->labels === null) {
@@ -253,8 +268,8 @@ final class OverrideWriter
             throw InvalidEdit::emptyLabelOverride($edit->key);
         }
 
-        foreach ($edit->labels as $locale => $label) {
-            if (!is_string($locale) || $locale === '' || $label === '') {
+        foreach ($edit->labels as $key => $label) {
+            if (!is_string($key) || $key === '' || $label === '') {
                 throw InvalidEdit::emptyLabelOverride($edit->key);
             }
         }

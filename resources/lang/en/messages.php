@@ -19,7 +19,7 @@
 |     rebrand, and a brand baked into a translation string leaks onto a
 |     customer-facing screen after every upgrade.
 |
-| Two deltas from BUILD-SPEC §9, both deliberate and both recorded in
+| Three deltas from BUILD-SPEC §9, all deliberate and all recorded in
 | docs/VIEW-LANG-KEYS.php with the reasoning:
 |   1. `tree.highlights_on` is split into `tree.highlights_on_label` +
 |      `tree.highlights_none`, because the view renders each pattern as its own
@@ -32,6 +32,17 @@
 |      `form.hidden_locked` and `doctrine.plugin_hidden_not_listed`, whose copy
 |      had to say the platform recorded neither who had hidden an entry nor a
 |      way back. Its hide() tombstones now, so both are recorded.
+|   3. §9's `form.label` ("Label (:locale)") and its companions
+|      `form.locale_default`, `form.label_help`, `form.custom_label_help` and
+|      `error.default_label_required` are GONE. They described a wording section
+|      with one box per installed language and no box meaning "all of them",
+|      which made the language an admin had renamed an accident of which box
+|      they filled. In their place: `form.label_shared` (the one box on show,
+|      stored under the reserved `label_override` key '*'),
+|      `form.other_languages*` (the disclosure holding the per-language boxes)
+|      and `error.shared_label_required`. `error.label_not_text` and
+|      `error.label_too_long` are new, replacing Laravel's own message for a
+|      field name that appears on no screen.
 |
 | `surface.tab` and `form.is_group` from §9 are absent: the surface tab is
 | labelled from NavSurface::labelKey() (already translated, already per-surface),
@@ -145,10 +156,17 @@ return array (
     'form.hidden_help'               => 'Appearance only — see the note above. The page stays reachable by its address.',
     'form.hidden_by_other'           => 'This entry is hidden by :who. Choose "Always show" above to override that — your choice is applied last and wins.',
 
-    'form.label'                     => 'Label (:locale)',
-    'form.locale_default'            => 'Default',
-    'form.label_help'                => 'Leave a language blank to keep the built-in wording for it.',
-    'form.custom_label_help'         => 'A language you leave blank falls back to the default one.',
+    // ── Wording ──────────────────────────────────────────────────────────────
+    // ONE box on show, and its copy has to make "every language" unmistakable:
+    // the form it replaced rendered a box per installed language with nothing
+    // that meant all of them, so which language an admin had renamed was an
+    // accident of which box they filled.
+    'form.label_shared'              => 'Name (used in every language)',
+    'form.label_shared_help'         => 'This name replaces the built-in one everywhere, in every language. Leave it blank to keep the built-in name.',
+    'form.custom_label_shared_help'  => 'The name people see, in every language. You can give a language its own name below.',
+    'form.other_languages'           => 'Other languages',
+    'form.other_languages_help'      => 'Give a language a name of its own. Leave one blank and it uses the name above — or the built-in name, if you left that blank too. The grey text in each box is the name that language will get.',
+    'form.other_languages_custom_help' => 'Give a language a name of its own. Leave one blank and it uses the name above. The grey text in each box is the name that language will get.',
 
     'form.icon'                      => 'Icon',
     'form.icon_help'                 => 'Pick one of the suggested names, or type any icon name the application can render.',
@@ -231,7 +249,9 @@ return array (
 
     // Wording
     'error.locale_unknown'           => 'This installation has no language ":locale" enabled.',
-    'error.default_label_required'   => 'Enter a label for :locale — an entry you create has no built-in wording to fall back on.',
+    'error.shared_label_required'    => 'Enter a name for this entry — an entry you create has no built-in wording to fall back on, so it needs one that applies to every language.',
+    'error.label_not_text'           => 'A menu name has to be text.',
+    'error.label_too_long'           => 'A menu name can be at most :max characters.',
 
     // Highlighting
     'error.core_active_readonly'     => 'Built-in entries highlight on paths the application controls; that cannot be changed here.',
@@ -263,7 +283,7 @@ return array (
     // writer refuses all of it — so each sentence names the broken promise
     // rather than blaming the reader for typing it.
     // ─────────────────────────────────────────────────────────────────────────
-    'corrupt.label_map'              => 'the wording it stores is not a language-by-language list of text.',
+    'corrupt.label_map'              => 'the wording it stores is not a list of text, one entry per language (plus the entry that applies to every language).',
     'corrupt.active_patterns'        => 'the highlight paths it stores are empty, or are not a list of paths.',
     'corrupt.group_active'           => 'it sets highlight paths on a section, which has none of its own.',
     'corrupt.group_moved'            => 'it moves a section into another section, and a section has no parent.',

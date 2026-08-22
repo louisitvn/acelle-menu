@@ -392,6 +392,21 @@
     gap: var(--space-3);
 }
 
+/* The "Other languages" disclosure under a form's shared name box.
+ *
+ * The chrome is the PLATFORM'S mc-explainer (components.css C23), which is a
+ * real <details> — so it opens with JavaScript off, which these boxes need.
+ * Nothing here restyles it; this only lands it in the panel's own rhythm and
+ * separates the language list from the sentence above it. Every value is a
+ * token, so the dark theme follows the platform's. */
+.mn-form-languages {
+    margin: var(--space-3) 0 0;
+}
+
+.mn-form-languages .mn-form-locales {
+    margin-top: var(--space-3);
+}
+
 .mn-form-readonly {
     display: flex;
     flex-wrap: wrap;

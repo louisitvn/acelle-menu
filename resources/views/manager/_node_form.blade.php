@@ -12,14 +12,18 @@
       $row           \Acelle\Menu\Dto\ManagerRow      the node being edited
       $surface       \App\Services\Nav\NavSurface
       $locales       list<array{code:string,name:string}>   Language::active()
-      $defaultLocale string                                 the site default code
       $locale        string   the language the tree was being read in; posted
                              back so a save returns there
       $visibility    string   STORED visibility instruction, one of
                              UpdateNodeRequest::VISIBILITY. 'inherit' when the
                              node was never edited
-      $labels        array<string,string>   STORED per-locale overrides; [] when
-                                            the node was never renamed
+      $labels        array<string,mixed>    STORED label overrides; [] when the
+                             node was never renamed. Keyed by locale code plus
+                             the reserved LabelMap::EVERY_LANGUAGE ('*'), which
+                             means "this label, in every language". Values are
+                             `mixed` because the column is JSON and a
+                             hand-edited row can hold anything — LabelMap::box()
+                             is what keeps that off the page.
       $iconOverride  ?string                STORED icon override; null = the node
                                             still uses the icon it declares
       $groups        list<array{key:string,label:string}>   move-to-group targets
@@ -123,35 +127,126 @@
             @endif
         </div>
 
-        {{-- ── Wording, per language ────────────────────────────────────── --}}
+        {{-- ── Wording ──────────────────────────────────────────────────────
+             ONE box on show, and it means EVERY language.
+
+             This section used to render a box for every installed language at
+             once — nineteen of them here — with nothing that meant "all of
+             them". Which language an admin renamed was then an accident of
+             which box they happened to fill: an automated test filled the
+             alphabetically first one (Czech), believed it had renamed the menu,
+             and the English sidebar was of course unchanged. The shared box
+             posts under LabelMap::EVERY_LANGUAGE ('*'); the per-language boxes
+             are still here, behind a disclosure, for the admin who genuinely
+             wants a different word in German.
+        --}}
+        @php
+            /** The key the shared box posts under, and the length every box allows. */
+            $sharedKey = \Acelle\Menu\Support\LabelMap::EVERY_LANGUAGE;
+            $maxLabel  = \Acelle\Menu\Support\LabelMap::MAX_LENGTH;
+
+            /**
+             * Every box's value. old() first — a refused save wins, INCLUDING a
+             * box the admin deliberately emptied — then what is stored.
+             *
+             * old('labels.*') here reads the LITERAL key '*': Arr::get walks
+             * dotted segments and does not expand wildcards. Only the
+             * validation rule list spells `labels.*` as "every element".
+             */
+            $sharedBox = \Acelle\Menu\Support\LabelMap::box(
+                old('labels.' . $sharedKey),
+                $labels[$sharedKey] ?? null,
+            );
+
+            $languageBoxes = [];
+
+            foreach ($locales as $language) {
+                $languageBoxes[$language['code']] = \Acelle\Menu\Support\LabelMap::box(
+                    old('labels.' . $language['code']),
+                    // Absent = this language was never named, the normal state.
+                    $labels[$language['code']] ?? null,
+                );
+            }
+
+            /**
+             * What a language left blank will fall back to WHEN THIS FORM IS
+             * SAVED — the shared box as it now reads, else the built-in wording.
+             * Printed as the placeholder so "inherits the shared name" and
+             * "happens to be spelled the same" are different things on screen.
+             */
+            $inherited = \Acelle\Menu\Support\LabelMap::inheritedFrom($sharedBox, $row->declaredLabel);
+
+            /**
+             * OPEN on load when the admin already has a per-language wording of
+             * their own: coming back to a node you customised and not seeing the
+             * customisation is how it gets silently overwritten by the next
+             * save. Open too when a label was refused, because a refusal folded
+             * out of sight cannot be acted on.
+             */
+            $languagesOpen = array_filter($languageBoxes, static fn (string $v): bool => $v !== '') !== []
+                || $errors->has('labels')
+                || $errors->has('labels.*');
+        @endphp
+
         <div class="mc-side-panel-section">
             <div class="mc-side-panel-section-title">{{ trans('menu::messages.form.section_wording') }}</div>
 
-            <div class="mn-form-locales">
-                @foreach ($locales as $language)
-                    <div class="mc-form-group">
-                        <label class="mc-form-label" for="mn-label-{{ $language['code'] }}">
-                            {{ trans('menu::messages.form.label', ['locale' => $language['name']]) }}
-                            @if ($language['code'] === $defaultLocale)
-                                <span class="mc-badge mc-badge-default mc-badge-xs">{{ trans('menu::messages.form.locale_default') }}</span>
-                            @endif
-                        </label>
+            <div class="mc-form-group">
+                <label class="mc-form-label" for="mn-label-shared">
+                    {{ trans('menu::messages.form.label_shared') }}
+                </label>
 
-                        <input type="text"
-                               class="mc-form-input"
-                               id="mn-label-{{ $language['code'] }}"
-                               name="labels[{{ $language['code'] }}]"
-                               maxlength="191"
-                               {{-- An absent entry is the real, normal state
-                                    "this language was never renamed" — the
-                                    placeholder then shows the built-in wording. --}}
-                               value="{{ old('labels.' . $language['code'], $labels[$language['code']] ?? '') }}"
-                               placeholder="{{ $row->declaredLabel ?? '' }}">
-                    </div>
-                @endforeach
+                <input type="text"
+                       class="mc-form-input"
+                       id="mn-label-shared"
+                       name="labels[{{ $sharedKey }}]"
+                       data-menu-shared-label
+                       maxlength="{{ $maxLabel }}"
+                       value="{{ $sharedBox }}"
+                       {{-- Blank is the real, normal state "this node was never
+                            renamed"; the built-in wording then shows in grey. --}}
+                       placeholder="{{ $row->declaredLabel ?? '' }}">
+
+                <p class="mc-form-help">{{ trans('menu::messages.form.label_shared_help') }}</p>
             </div>
 
-            <p class="mc-form-help">{{ trans('menu::messages.form.label_help') }}</p>
+            {{-- A NATIVE <details>, which is what the platform's mc-explainer
+                 already is (components.css C23). Deliberately not
+                 mc-collapsible-card: that one folds with JavaScript and its
+                 panel cannot be opened without it, and these are real inputs an
+                 admin must be able to reach on the no-JS page. `open` is
+                 rendered server-side, so the panel never paints shut over a
+                 value or an error. --}}
+            <details class="mc-explainer mc-explainer-sm mn-form-languages" {{ $languagesOpen ? 'open' : '' }}>
+                <summary>{{ trans('menu::messages.form.other_languages') }}</summary>
+
+                <div class="mc-explainer-body">
+                    <p>{{ trans('menu::messages.form.other_languages_help') }}</p>
+
+                    <div class="mn-form-locales">
+                        @foreach ($locales as $language)
+                            <div class="mc-form-group">
+                                <label class="mc-form-label" for="mn-label-{{ $language['code'] }}">
+                                    {{ $language['name'] }}
+                                </label>
+
+                                <input type="text"
+                                       class="mc-form-input"
+                                       id="mn-label-{{ $language['code'] }}"
+                                       name="labels[{{ $language['code'] }}]"
+                                       data-menu-language-label
+                                       maxlength="{{ $maxLabel }}"
+                                       value="{{ $languageBoxes[$language['code']] }}"
+                                       {{-- The word this language ACTUALLY gets
+                                            if the box stays empty. Null only for
+                                            a heading-less section, which has no
+                                            wording to inherit. --}}
+                                       placeholder="{{ $inherited ?? '' }}">
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </details>
         </div>
 
         {{-- ── Icon. Groups declare none, so the field is not rendered for

@@ -13,6 +13,59 @@ Contract this implements: `/home/nghi/mailixa/docs/menu-manager/COMPREHENSIVE-DE
   below still describes increment 1 as built; where it and that section disagree, that section
   is current.)*
 
+---
+
+## DELTA — the shared label (`'*'`), superseding every "per-locale label" rule below
+
+**Current. Where the body of this spec disagrees with this section, this section is what is
+built.** Recorded here rather than by rewriting §1, §5, §7 and §8 in place, because those
+sections are the increment-1 contract as built and the reason this one replaced them is the
+useful part.
+
+**What increment 1 built, and why it was wrong.** Both forms rendered ONE LABEL INPUT PER
+INSTALLED LANGUAGE — `labels[cs]`, `labels[en]`, `labels[fr]`, nineteen of them on a fully
+translated install — and nothing that meant "all of them". Which language an admin renamed was
+therefore an accident of which box their cursor reached. It produced a real defect: an automated
+test filled the alphabetically first box (Czech), believed it had renamed the menu, and the
+English sidebar was of course unchanged.
+
+**What is built now.** One box on show, meaning EVERY language, with the per-language boxes
+behind an "Other languages" disclosure.
+
+- **Storage.** `label_override` (and `acelle_menu_custom_items.label`) gain the reserved key
+  `'*'` — `NavShapes::LABEL_ALL_LOCALES`, aliased as `Support\LabelMap::EVERY_LANGUAGE` —
+  meaning "this label, in every language". Every other key is still a locale code.
+- **Resolution.** `label_override[$locale]` → `label_override['*']` → `trans(label_key)`, in
+  `NavShapes::labelOverride()`, which is what BOTH `NavRenderer::label()` (the customer's
+  sidebar) and `NavCatalog::preview()` (this Manager's rows) call. **This plugin holds no copy
+  of that order**, on the render path or in the reader.
+- **Why `'*'` and not "promote the default locale".** Both would let one field rename an entry
+  everywhere. Only `'*'` keeps "the admin means this word in every language" DISTINGUISHABLE IN
+  STORAGE from "the admin means this word in English" — which they can still say through the
+  disclosure. Promoting `en` implicitly collapses the two, and no later screen could tell them
+  apart again. `'*'` cannot collide with a locale code, and both requests assert that anyway
+  (`LabelMap::assertReservedKeyIsNotALanguage()`) rather than trust the argument.
+
+**What this supersedes, spot by spot:**
+
+| Below | Superseded by |
+|---|---|
+| §1.1 `label_override` — "locale => literal label" | keys are locale codes **plus** `'*'`. Still never `{}`. |
+| §1.2 `label` — "at least the default locale present" | at least `'*'` present. A node the admin invents has no built-in wording behind it, so the SHARED name is what every language they did not name falls back to — not one nominated language's. `CustomItemWriter` refuses a draft without it (`InvalidEdit::missingSharedLabel`). |
+| §5.1 `labels` — "keys must be active language codes" | `'*'` is accepted and is **not** checked against the enabled languages; every other key still is. `labels.*` rules and messages come from `LabelMap::boxRules()` / `boxMessages()` — Laravel's own "The labels.\* field …" names a field that is on no screen and reads as a wildcard. |
+| §5.2 `labels` — "must contain the default locale" | must contain `'*'`, asked in `checkLabels()` so the sentence can name the box (`error.shared_label_required`) instead of the storage key. |
+| §7 `ManagerRow::$effectiveLabel` — "override for `$locale`, else `declaredLabel`" | taken VERBATIM from `CatalogRow.label_preview`. Re-deriving it here could not see a custom node's own wording and showed a good entry from a map the applier refused whole — the Manager displaying a label the customer never saw. `$renamed` stays "renamed in SOME language or in all of them" (it drives the badge, which must find the row); `rewordedHere()` is the new question the "Originally: …" line asks. |
+| §8 view table — "one `mc-form-input` per active locale" | one shared box, plus the per-language boxes inside a native `<details class="mc-explainer">` (components.css C23). A real `<details>`, not `mc-collapsible-card`, so the boxes open and submit with JavaScript off; `open` is server-rendered when any per-language override exists or a label was refused. |
+| §9 lang block | `form.label`, `form.locale_default`, `form.label_help`, `form.custom_label_help` and `error.default_label_required` are RETIRED. See `docs/VIEW-LANG-KEYS.php` delta 5 for the replacements. |
+| §3.2 `itemLiteral()` `label_key` | `menu::messages.custom_item_fallback` is now UNREACHABLE for a well-formed row, since `'*'` answers in every language. Kept, and kept honest, for a row written before the requirement or hand-edited since. |
+
+`LocaleChoice::defaultCode()` is **deleted**, not deprecated: it answered "which single language
+must a custom node carry a label for", and the shared box answers that better — including for
+languages enabled after the node was created. Keeping it would leave a second, weaker idea of
+"the language that matters" for a future screen to pick up by mistake.
+
+---
+
 ## 0. Scaffold deletions (do these first, as an explicit diff)
 
 | Path | Action |
@@ -62,6 +115,10 @@ Schema::create('acelle_menu_overrides', function (Blueprint $table): void {
     // renames in no locale and is indistinguishable in the UI from one that
     // renames in every locale; NavTree::relabelLiteral() refuses [] for the same
     // reason, so the writer refuses it too (§4.2).
+    //
+    // SUPERSEDED in part — see DELTA at the top: the map also carries the
+    // reserved key '*', "this label, in every language". The column itself is
+    // unchanged, so there is no migration.
     $table->json('label_override')->nullable();
 
     // Partial order with append (§8.4 point 3). NULL = the admin never expressed
@@ -134,6 +191,11 @@ Schema::create('acelle_menu_custom_items', function (Blueprint $table): void {
     // locale => literal label. NOT NULL, at least the default locale present.
     // Rendered through NavTree::relabelLiteral()'s `label_override` slot, so a
     // locale the admin did not fill falls back to `label_key` (§3.2).
+    //
+    // SUPERSEDED — see DELTA at the top: what must be present is the reserved
+    // key '*', not the default locale. A node the admin invents has no built-in
+    // wording behind it, so the SHARED name is what an unnamed language falls
+    // back to. The column itself is unchanged, so there is no migration.
     $table->json('label');
 
     // NULL only when is_group = true (a group declares no icon; NavShapes::GROUP_KEYS).
@@ -497,7 +559,9 @@ public readonly string  $key;
 public readonly ?string $parentKey;
 public readonly ?string $labelKey;      // from CatalogRow
 public readonly ?string $declaredLabel; // trans(labelKey) — what it says with no override
-public readonly ?string $effectiveLabel;// override for $locale, else declaredLabel
+public readonly ?string $effectiveLabel;// SUPERSEDED (see DELTA): CatalogRow['label_preview']
+                                        // verbatim — the platform's own answer, so a shared
+                                        // '*' rename shows here in EVERY language
 public readonly ?string $icon;
 public readonly ?string $gateSentence;  // CatalogRow['gate'] — already translated by core
 public readonly array   $active;        // list<string>
@@ -578,8 +642,8 @@ All in `src/Requests/` and `src/Dto/`. Controller order is FormRequest → DTO �
 | `surface` | `required`, `Rule::in(array_column(NavSurface::cases(), 'value'))` |
 | `key` | `required`, `string`, `max:191`, `new NavNodeExists($surface)` |
 | `hidden` | `boolean` |
-| `labels` | `nullable`, `array` — keys must be active language codes (`Language::active()->pluck('code')`) |
-| `labels.*` | `required_with:labels`, `string`, `max:191` |
+| `labels` | `nullable`, `array` — SUPERSEDED (see DELTA): keys are active language codes **or** the reserved `'*'`, which is not checked against them |
+| `labels.*` | SUPERSEDED (see DELTA): `LabelMap::boxRules()` — `nullable`, `string`, `max:191`. `nullable`, not `required_with`: a blank box is "stop renaming this node here", and the request strips blanks so an all-blank form becomes `null`, never `[]` |
 | `moved_to_group` | `nullable`, `string`, `new NavGroupExists($surface)` |
 | `icon` | `nullable`, `string`, `new RenderableNavIcon` |
 | `active` | `nullable`, `array`, `new ActivePatternsEditable($surface, $key)` |
@@ -617,8 +681,8 @@ refusal on the render path is still a 500, so the rule is unchanged.
 | `slug` | `required`, `regex:/^[a-z][a-z0-9_]{1,48}$/`, `unique:acelle_menu_custom_items,key` after mapping through `MenuCustomItem::keyForSlug()` |
 | `placement` | `required`, `Rule::in(['after','before','append','prepend'])`. W1.1: `prepend` is ACCEPTED for a group and its `anchor_key` must be `''`, exactly like `append`'s — `NavTree::prependGroup()` takes no sibling (CORE API GAPS #5) |
 | `anchor_key` | `required_unless:placement,append` + `new NavNodeExists`; for `append`/`prepend` on an item it must be a **group** (`NavGroupExists`); for a group with `placement=append` it must be `''` |
-| `labels` | `required`, `array`, must contain the default locale (`Language::getFirstDefaultLanguage()->code`) |
-| `labels.*` | `string`, `max:191` |
+| `labels` | `required`, `array` — SUPERSEDED (see DELTA): must contain the reserved `'*'`, not the default locale. Asked in `checkLabels()` rather than by `required_array_keys:*`, so the sentence names the box the admin is looking at (`error.shared_label_required`) instead of a storage key that appears on no screen |
+| `labels.*` | SUPERSEDED (see DELTA): `LabelMap::boxRules()` — `nullable`, `string`, `max:191` |
 | `icon` | `required_if:is_group,false`, `new RenderableNavIcon` |
 | `url_kind` | `required_if:is_group,false`, `Rule::in(['internal','external'])` |
 | `url_value` | `required_if:is_group,false`, `string`, `max:2000`, `new SafeNavUrl`; additionally `starts_with:/` when `url_kind=internal` and `starts_with:http://,https://` when `external` |
@@ -641,6 +705,11 @@ than in a comment.
                                                             // covers every locale the admin filled,
                                                             // and this is the honest fallback for
                                                             // one they did not.
+                                                            // SUPERSEDED (see DELTA): now
+                                                            // UNREACHABLE for a well-formed row —
+                                                            // '*' is required and answers in every
+                                                            // language. Kept for a row written
+                                                            // before that or hand-edited since.
     'label_override' => $row->label,
     'icon'      => $row->icon,
     'url'       => static fn (NavContext $c): string => (string) $row->url_value,
@@ -735,8 +804,8 @@ Components come from `docs/ui-refactor/UI.md`; nothing new is invented.
 | `manager/index.blade.php` | Page shell: `mc-page-header` (title + "New item" / "New group" `mc-btn mc-btn-primary`), surface `mc-tabs` (one tab per `NavSurface::cases()`), the doctrine banner, the tree, the attention panel. Owns `@section('scripts')`. | `mc-page-header`, `mc-tabs`, `mc-alert mc-alert-info`, `mc-card` |
 | `manager/_tree.blade.php` | **Pure HTML, no `<script>`.** One `mc-card` per group; a group header row and one row per item. Per row: drag handle (`mc-icon` `drag_handle`), ↑/↓ buttons, icon, effective label + declared label as `mc-list-item-sub` when renamed, `mc-badge` for source (`core` grey / plugin purple / `custom` teal), `mc-badge-outline` "Hidden", amber `mc-chip` "hidden by `<slug>` — you have overridden this" (§8.4 point 6), the gate sentence as `mc-section-description`, `highlights on: <patterns>` as monospace text, and an Edit `mc-btn mc-btn-sm` opening the side panel. | `mc-card`, `mc-table-open`, `mc-badge`, `mc-chip`, `mc-icon`, `mc-btn` |
 | `manager/_attention.blade.php` | Orphan overrides + orphan anchors + `NavFault::unresolved()`, ERROR red / WARNING amber, with hit count, first-seen, contributing source; per row **Migrate to…** (`mc-form-select` + `mc-btn`), **Delete**, **Mark resolved**. Plus a "Re-check menu integrity" `mc-btn mc-btn-default` posting to `faults.recheck`. | `mc-card`, `mc-alert`, `mc-badge`, `mc-form-select` |
-| `manager/_node_form.blade.php` | The edit form for an existing node: Hidden `mc-toggle`, one `mc-form-input` per active locale for the label, icon `mc-form-select`, move-to-group `mc-form-select`, active patterns `mc-tag-input` **disabled with the read-only rendering "highlights on: …" when `editableActive` is false**, Reset button. | `mc-side-panel` body, `mc-toggle`, `mc-form-input`, `mc-form-select`, `mc-tag-input`, `mc-form-actions` |
-| `manager/custom/_form.blade.php` | Create/edit a custom item or group: `mc-radio-cards` for item-vs-group, slug, per-locale labels, icon select, placement `mc-form-select` + anchor `mc-form-select`, URL kind `mc-radio-cards` + value, target `mc-toggle`, active patterns `mc-tag-input`, enabled `mc-toggle`. | as above + `mc-radio-card` |
+| `manager/_node_form.blade.php` | The edit form for an existing node: Hidden `mc-toggle`, one `mc-form-input` per active locale for the label *(SUPERSEDED — see DELTA: ONE shared box, `labels[*]`, plus the per-language boxes inside `<details class="mc-explainer mc-explainer-sm">` rendered `open` when any per-language override exists or a label was refused)*, icon `mc-form-select`, move-to-group `mc-form-select`, active patterns `mc-tag-input` **disabled with the read-only rendering "highlights on: …" when `editableActive` is false**, Reset button. | `mc-side-panel` body, `mc-toggle`, `mc-form-input`, `mc-form-select`, `mc-explainer`, `mc-tag-input`, `mc-form-actions` |
+| `manager/custom/_form.blade.php` | Create/edit a custom item or group: `mc-radio-cards` for item-vs-group, slug, per-locale labels *(SUPERSEDED — see DELTA: same shared box + `mc-explainer` disclosure as the node form, except the shared box is **required** — a node the admin invents has no built-in wording behind it)*, icon select, placement `mc-form-select` + anchor `mc-form-select`, URL kind `mc-radio-cards` + value, target `mc-toggle`, active patterns `mc-tag-input`, enabled `mc-toggle`. | as above + `mc-radio-card` |
 | `partials/admin_sidebar_group.blade.php` | The `admin.sidebar.groups` HTML fragment: one `mc-nav-group` "Menus" with items Menus (`menu` icon) and Menu faults (`warning` icon) carrying an `mc-badge mc-badge-red` with `NavFaults::openCount()` when non-zero. Copy the structure of `acelle/messenger`'s partial exactly. | `mc-nav-group`, `mc-nav-item`, `mc-badge` |
 
 **Mandatory copy, verbatim, in `manager/index.blade.php` as an `mc-alert mc-alert-info` above the
@@ -825,8 +894,8 @@ return array (
   'action.mark_resolved'              => 'Mark resolved',
   'form.hidden'                       => 'Hidden from the menu',
   'form.hidden_help'                  => 'Presentation only — see the note above.',
-  'form.label'                        => 'Label (:locale)',
-  'form.label_help'                   => 'Leave blank to keep the built-in wording for that language.',
+  'form.label'                        => 'Label (:locale)',            // RETIRED — see DELTA at the top
+  'form.label_help'                   => 'Leave blank to keep the built-in wording for that language.',   // RETIRED — see DELTA
   'form.icon'                         => 'Icon',
   'form.move_to_group'                => 'Move to group',
   'form.active_patterns'              => 'Highlight on these paths',
@@ -896,6 +965,11 @@ Every case builds a small synthetic `list<NavGroup>` and calls `apply()` directl
 2. `hidden` row on a group removes the group and its items.
 3. `label_override` per locale reaches `NavCatalog::forManager()` as `label_preview`; a locale with
    no override falls back to `trans(label_key)`, **never** to another locale's override.
+   *(SUPERSEDED — see DELTA at the top: it falls back to the reserved `'*'` entry FIRST, and only
+   then to `trans(label_key)`. "Never to another locale's override" still holds: `'*'` is not a
+   locale, it is the entry that names none of them. `MenuCatalogReaderTest` covers both directions
+   — a shared rename showing in a language it does not name, and a language of its own outranking
+   it.)*
 4. `position` produces partial-order-with-append: listed keys first in order, unlisted after in
    declared order.
 5. **A stored order that names a key nothing declares**: the remaining order still applies, the row

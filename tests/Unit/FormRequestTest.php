@@ -17,6 +17,7 @@ use Acelle\Menu\Nav\Placement;
 use Acelle\Menu\Models\MenuOverride;
 use Acelle\Menu\Requests\StoreCustomItemRequest;
 use Acelle\Menu\Requests\UpdateNodeRequest;
+use Acelle\Menu\Support\LabelMap;
 use Acelle\Menu\Support\PluginState;
 use Acelle\Menu\Support\SurfaceNodes;
 use App\Model\NavFault;
@@ -193,7 +194,7 @@ it('accepts an edit to an entry the ADMIN created', function (): void {
     MenuCustomItem::create([
         'surface' => REQUEST_SURFACE, 'key' => MenuCustomItem::keyForSlug('handbook'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Handbook'], 'icon' => 'menu',
+        'label' => ['*' => 'Handbook'], 'icon' => 'menu',
         'url_kind' => 'internal', 'url_value' => '/rui/handbook', 'target' => 'self',
         'active_patterns' => ['rui/handbook*'], 'enabled' => true,
     ]);
@@ -216,7 +217,7 @@ it('knows a SECTION the admin created is a section', function (): void {
     MenuCustomItem::create([
         'surface' => REQUEST_SURFACE, 'key' => MenuCustomItem::keyForSlug('extra'), 'is_group' => true,
         'placement' => 'append', 'anchor_key' => '',
-        'label' => ['en' => 'Extra'], 'enabled' => true,
+        'label' => ['*' => 'Extra'], 'enabled' => true,
     ]);
 
     SurfaceNodes::flush();
@@ -228,6 +229,89 @@ it('knows a SECTION the admin created is a section', function (): void {
         'key'    => MenuCustomItem::keyForSlug('extra'),
         'labels' => [testLocale() => 'Extras'],
     ])->toDto()->isGroup)->toBeTrue();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wording — ONE box that means every language, and a disclosure for the rest
+//
+// The form these replace rendered a box per installed language with nothing
+// meaning "all of them", so which language an admin had renamed was an accident
+// of which box they filled: a test filled the alphabetically first one (Czech),
+// believed it had renamed the menu, and the English sidebar was unchanged.
+// ─────────────────────────────────────────────────────────────────────────────
+
+it('stores the shared box under the key that means every language', function (): void {
+    $dto = resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => [LabelMap::EVERY_LANGUAGE => 'Address books'],
+    ])->toDto();
+
+    // Not promoted to `en`, and not expanded into one entry per installed
+    // language: '*' stays '*' so "the admin means this everywhere" remains
+    // distinguishable from "the admin means this in English", which they can
+    // still say through the disclosure.
+    expect($dto->labels)->toBe([LabelMap::EVERY_LANGUAGE => 'Address books']);
+});
+
+it('keeps the shared name and a language of its own side by side', function (): void {
+    $dto = resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => [
+            LabelMap::EVERY_LANGUAGE => 'Address books',
+            testLocale()             => 'Lists, renamed',
+        ],
+    ])->toDto();
+
+    expect($dto->labels)->toBe([
+        LabelMap::EVERY_LANGUAGE => 'Address books',
+        testLocale()             => 'Lists, renamed',
+    ]);
+});
+
+it('does not check the shared key against the enabled languages', function (): void {
+    // '*' is not a locale and no installation has one. Checking it as though it
+    // were would refuse every save the new form makes, with "This installation
+    // has no language "*" enabled" — about a box labelled "used in every
+    // language".
+    expect(resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => [LabelMap::EVERY_LANGUAGE => 'Address books'],
+    ])->toDto()->labels)->toHaveKey(LabelMap::EVERY_LANGUAGE);
+});
+
+it('still refuses a language this installation does not have', function (): void {
+    // The '*' exemption is exactly one key wide. Everything else in the map is
+    // still a locale and is still checked, so a hand-posted `labels[xx]` is
+    // refused as it always was.
+    expect(static fn (): mixed => resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => ['zz_NOT_A_LANGUAGE' => 'Nope'],
+    ]))->toThrow(ValidationException::class);
+});
+
+it('leaves a node renamed in one language only renamed in that language', function (): void {
+    // The disclosure's whole purpose: an admin who genuinely wants a different
+    // word in one language can still say so, and it must NOT become a shared
+    // rename on the way through.
+    $dto = resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => [testLocale() => 'Address books'],
+    ])->toDto();
+
+    expect($dto->labels)->toBe([testLocale() => 'Address books'])
+        ->and($dto->labels)->not->toHaveKey(LabelMap::EVERY_LANGUAGE);
+});
+
+it('treats every box blank as "renamed nowhere", shared box included', function (): void {
+    // null, never []: an override that renames in no language is
+    // indistinguishable from one that renames in every language, and both the
+    // writer and NavTree::relabelLiteral() refuse the empty map for that reason.
+    $dto = resolveRequest(UpdateNodeRequest::class, [
+        'key'    => 'audience.lists',
+        'labels' => [LabelMap::EVERY_LANGUAGE => '  ', testLocale() => ''],
+    ])->toDto();
+
+    expect($dto->labels)->toBeNull();
 });
 
 it('refuses an edit to a key nothing declares', function (): void {
@@ -262,7 +346,10 @@ function customItemInput(array $overrides = []): array
         'slug'       => 'handbook',
         'placement'  => 'append',
         'anchor_key' => 'audience',
-        'labels'     => [testLocale() => 'Handbook'],
+        // The SHARED box, which is the one the form shows and the one a node the
+        // admin invents is required to carry: it has no built-in wording behind
+        // it, so a language it does not name would have no name at all.
+        'labels'     => [LabelMap::EVERY_LANGUAGE => 'Handbook'],
         'icon'       => 'menu',
         'url_kind'   => 'internal',
         'url_value'  => '/rui/handbook',
@@ -311,6 +398,33 @@ it('still requires a highlight pattern for a link inside this application', func
     expect($call)->toThrow(ValidationException::class);
 });
 
+it('refuses a node the admin creates with per-language names but no shared one', function (): void {
+    // A node the admin invents has NO built-in wording behind it. With only a
+    // German name, every other language would render this plugin's own
+    // "Untitled menu entry" — an honest description of a state nobody means to
+    // create, which is why the shared box is required here and optional on the
+    // node form.
+    $call = fn (): FormRequest => resolveRequest(StoreCustomItemRequest::class, customItemInput([
+        'labels' => [testLocale() => 'Handbook'],
+    ]));
+
+    expect($call)->toThrow(ValidationException::class);
+});
+
+it('lets a node the admin creates carry a shared name and a language of its own', function (): void {
+    $draft = resolveRequest(StoreCustomItemRequest::class, customItemInput([
+        'labels' => [
+            LabelMap::EVERY_LANGUAGE => 'Handbook',
+            testLocale()             => 'Staff handbook',
+        ],
+    ]))->toDraft();
+
+    expect($draft->labels)->toBe([
+        LabelMap::EVERY_LANGUAGE => 'Handbook',
+        testLocale()             => 'Staff handbook',
+    ]);
+});
+
 it('refuses an icon, an address or highlight patterns on a SECTION', function (): void {
     $call = fn (): FormRequest => resolveRequest(StoreCustomItemRequest::class, [
         'surface'    => REQUEST_SURFACE,
@@ -318,7 +432,7 @@ it('refuses an icon, an address or highlight patterns on a SECTION', function ()
         'slug'       => 'extra',
         'placement'  => 'append',
         'anchor_key' => '',
-        'labels'     => [testLocale() => 'Extra'],
+        'labels'     => [LabelMap::EVERY_LANGUAGE => 'Extra'],
         // A section declares none of these; they are refused rather than
         // ignored, so a form bug cannot post them and be silently dropped.
         'icon'      => 'menu',
@@ -343,7 +457,7 @@ it('ACCEPTS a SECTION at the very top, which the platform can now express', func
         // EMPTY, and that is the point: prependGroup() takes no anchor, exactly
         // like appendGroup(). "The very top" names no sibling.
         'anchor_key' => '',
-        'labels'     => [testLocale() => 'Extra'],
+        'labels'     => [LabelMap::EVERY_LANGUAGE => 'Extra'],
     ])->toDraft();
 
     expect($dto->placement)->toBe(Placement::Prepend)
@@ -358,7 +472,7 @@ it('refuses a prepended SECTION that names an anchor, because there is no siblin
         'slug'       => 'extra',
         'placement'  => 'prepend',
         'anchor_key' => 'audience',
-        'labels'     => [testLocale() => 'Extra'],
+        'labels'     => [LabelMap::EVERY_LANGUAGE => 'Extra'],
     ]);
 
     expect($call)->toThrow(ValidationException::class);

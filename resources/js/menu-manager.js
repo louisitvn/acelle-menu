@@ -527,6 +527,48 @@
         }
     }
 
+    /**
+     * Keep each language box's placeholder showing the name that language will
+     * ACTUALLY get if it is left blank.
+     *
+     * The server renders the placeholder correctly for the page as loaded. It
+     * cannot know what the admin types into the shared box a second later, and a
+     * placeholder still quoting the old shared name would promise the wrong
+     * inheritance while they look straight at it.
+     *
+     * PROGRESSIVE, not required. With JavaScript off the placeholders are simply
+     * the ones the server rendered — the boxes still submit, the disclosure still
+     * opens (it is a real <details>), and the resolution the server performs on
+     * save is unchanged. Nothing here is a validation rule or a value.
+     */
+    function bindSharedLabel(scope) {
+        var shared = scope.querySelector('[data-menu-shared-label]');
+
+        if (!shared || shared.dataset.menuBound === '1') {
+            return;
+        }
+
+        shared.dataset.menuBound = '1';
+
+        // What a blank language box falls back to when the shared box is empty:
+        // the built-in wording, which the server put on the shared box as ITS
+        // placeholder. Empty on the custom form, where a node the admin invented
+        // has no built-in wording at all — and there the shared box is required,
+        // so that case lasts only until they type.
+        var declared = shared.getAttribute('placeholder') || '';
+        var boxes = scope.querySelectorAll('[data-menu-language-label]');
+
+        function apply() {
+            Array.prototype.forEach.call(boxes, function (box) {
+                box.placeholder = shared.value !== '' ? shared.value : declared;
+            });
+        }
+
+        apply();
+
+        shared.addEventListener('input', apply);
+    }
+
     /** Swap the address help line between the two link kinds. */
     function applyUrlKindHelp(form) {
         var checked = form.querySelector('[data-menu-url-kind] .mc-radio-card-input:checked');
@@ -556,6 +598,10 @@
         }
 
         bindRadioCards(scope);
+
+        // BEFORE the early return below: the wording section is on BOTH forms,
+        // and the return only means "this one is not the custom-node form".
+        bindSharedLabel(scope);
 
         var form = scope.querySelector('[data-menu-custom-form]');
 

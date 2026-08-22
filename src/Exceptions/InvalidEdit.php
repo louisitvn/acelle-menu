@@ -73,6 +73,25 @@ final class InvalidEdit extends \RuntimeException
         );
     }
 
+    /**
+     * A node the ADMIN invented, with per-language wordings but no shared one.
+     *
+     * Only a custom node can hit this. A node the application declares always
+     * has a built-in label behind it, so an override that names two languages
+     * and stops is a complete, meaningful instruction there. A custom node has
+     * nothing behind it: every language the admin did not name would render
+     * OverrideApplier::FALLBACK_LABEL_KEY, "Untitled menu entry".
+     */
+    public static function missingSharedLabel(string $key): self
+    {
+        return new self(
+            "Refusing to store '{$key}' without a name that applies to every language ('"
+            . \Acelle\Menu\Support\LabelMap::EVERY_LANGUAGE . "'). An entry you create has no "
+            . 'built-in wording behind it, so a language you have not named would have no name at '
+            . 'all.',
+        );
+    }
+
     public static function unknownNode(string $surface, string $key): self
     {
         return new self(

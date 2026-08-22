@@ -17,6 +17,7 @@ use Acelle\Menu\Models\MenuCustomItem;
 use Acelle\Menu\Models\MenuOverride;
 use Acelle\Menu\Nav\OverrideApplier;
 use Acelle\Menu\Services\MenuCatalogReader;
+use Acelle\Menu\Support\LabelMap;
 use Acelle\Menu\Support\PluginState;
 use Acelle\Menu\Support\SurfaceNodes;
 use App\Model\NavFault;
@@ -147,6 +148,86 @@ it('names a stored move of a built-in entry as corrupt', function (): void {
     expect($kinds)->toContain(AttentionKind::CorruptOverride);
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Wording — the tree must say what the sidebar says, in whatever language the
+// admin is reading it in
+// ─────────────────────────────────────────────────────────────────────────────
+
+it('shows a shared rename in a language it does not name', function (): void {
+    // THE DEFECT THIS CHANGE EXISTS FOR, from the read side. A rename typed into
+    // the one visible box stores '*' and names no locale at all. A reader that
+    // asked "is there an entry under this locale code" — which is what this one
+    // used to ask — would answer "Lists" here while the customer's sidebar said
+    // "Address books": the Manager disagreeing with the menu it manages.
+    MenuOverride::create([
+        'surface' => READER_SURFACE, 'key' => 'audience.lists', 'is_group' => false,
+        'label_override' => [LabelMap::EVERY_LANGUAGE => 'Address books'],
+    ]);
+
+    $row = rowsByKey(reader()->view(readerSurface(), 'en'))['audience.lists'];
+
+    expect($row->effectiveLabel)->toBe('Address books')
+        // The built-in wording is still carried, because the "Originally: …"
+        // line is what makes a rename read as a rename.
+        ->and($row->declaredLabel)->toBe('Lists')
+        ->and($row->renamed)->toBeTrue()
+        ->and($row->rewordedHere())->toBeTrue();
+});
+
+it('lets a language of its own outrank the shared name', function (): void {
+    // The disclosure's contract: a word typed for one language wins in that
+    // language, and '*' covers every language nobody visited. Asserted through
+    // a real build, so it is the platform's own resolution being checked and not
+    // a copy of it living in this plugin.
+    MenuOverride::create([
+        'surface' => READER_SURFACE, 'key' => 'audience.lists', 'is_group' => false,
+        'label_override' => [LabelMap::EVERY_LANGUAGE => 'Address books', 'en' => 'Mailing lists'],
+    ]);
+
+    expect(rowsByKey(reader()->view(readerSurface(), 'en'))['audience.lists']->effectiveLabel)
+        ->toBe('Mailing lists');
+});
+
+it('does not caption a row "Originally" when the rename is in another language', function (): void {
+    // Renamed in German, read in English. The BADGE stays — it is what points
+    // the admin at their customisation while they read the tree in English —
+    // but the row still says "Lists", so printing "Originally: Lists" under the
+    // word "Lists" states a difference that is not there.
+    MenuOverride::create([
+        'surface' => READER_SURFACE, 'key' => 'audience.lists', 'is_group' => false,
+        'label_override' => ['de' => 'Listen'],
+    ]);
+
+    $row = rowsByKey(reader()->view(readerSurface(), 'en'))['audience.lists'];
+
+    expect($row->effectiveLabel)->toBe('Lists')
+        ->and($row->renamed)->toBeTrue()
+        ->and($row->rewordedHere())->toBeFalse();
+});
+
+it('does not caption an entry the admin CREATED as renamed from anything', function (): void {
+    // A custom node carries its own wording against the plugin's fallback key,
+    // so its declared label is "Untitled menu entry". Comparing the two strings
+    // alone would caption every such row "Originally: Untitled menu entry" —
+    // true, and meaningless. rewordedHere() is about the admin's OVERRIDE, and
+    // this node has none.
+    MenuCustomItem::create([
+        'surface' => READER_SURFACE, 'key' => MenuCustomItem::keyForSlug('handbook'), 'is_group' => false,
+        'placement' => 'append', 'anchor_key' => 'audience',
+        'label' => [LabelMap::EVERY_LANGUAGE => 'Handbook'], 'icon' => 'menu',
+        'url_kind' => 'internal', 'url_value' => '/rui/handbook', 'target' => 'self',
+        'active_patterns' => ['rui/handbook*'], 'enabled' => true,
+    ]);
+
+    SurfaceNodes::flush();
+
+    $row = rowsByKey(reader()->view(readerSurface(), 'en'))[MenuCustomItem::keyForSlug('handbook')];
+
+    expect($row->effectiveLabel)->toBe('Handbook')
+        ->and($row->renamed)->toBeFalse()
+        ->and($row->rewordedHere())->toBeFalse();
+});
+
 it('leaves a healthy install with nothing on the attention panel', function (): void {
     MenuOverride::create([
         'surface' => READER_SURFACE, 'key' => 'audience.lists', 'is_group' => false,
@@ -268,7 +349,7 @@ it('lists an entry the admin created, and marks it as theirs', function (): void
     MenuCustomItem::create([
         'surface' => READER_SURFACE, 'key' => MenuCustomItem::keyForSlug('handbook'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Handbook'], 'icon' => 'menu',
+        'label' => ['*' => 'Handbook'], 'icon' => 'menu',
         'url_kind' => 'internal', 'url_value' => '/rui/handbook', 'target' => 'self',
         'active_patterns' => ['rui/handbook*'], 'enabled' => true,
     ]);
@@ -290,7 +371,7 @@ it('offers an entry the admin created as a migration target', function (): void 
     MenuCustomItem::create([
         'surface' => READER_SURFACE, 'key' => MenuCustomItem::keyForSlug('handbook'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Handbook'], 'icon' => 'menu',
+        'label' => ['*' => 'Handbook'], 'icon' => 'menu',
         'url_kind' => 'internal', 'url_value' => '/rui/handbook', 'target' => 'self',
         'active_patterns' => ['rui/handbook*'], 'enabled' => true,
     ]);

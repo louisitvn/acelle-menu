@@ -11,9 +11,12 @@
       $view  \Acelle\Menu\Dto\ManagerView
 
     WHAT A ROW SHOWS, and why each part is here:
-      · the label as it renders TODAY (override applied), plus the built-in
-        wording underneath when the admin renamed it — so a rename is visible
-        as a rename, not as a different item;
+      · the label as it renders TODAY, resolved the way NavRenderer resolves it
+        (this language's override → the shared "every language" one → the
+        built-in wording), plus the built-in wording underneath WHEN THE TWO
+        DIFFER — so a rename is visible as a rename, not as a different item,
+        and a node renamed only in German is not captioned "Originally: …" with
+        the very word it still shows in English;
       · the key, monospace, because it is the string that survives upgrades and
         the string an operator quotes to support;
       · the source — built in / from a named plugin / added by you;
@@ -137,7 +140,11 @@
                             @include('menu::manager._badges', ['row' => $group])
                         </div>
 
-                        @if ($group->renamed && $group->declaredLabel !== null)
+                        {{-- rewordedHere(), NOT renamed: a section renamed only in
+                             German still reads "Audience" in the English tree, and
+                             "Originally: Audience" under the word "Audience" states
+                             a difference that is not there. See ManagerRow. --}}
+                        @if ($group->rewordedHere())
                             <div class="mn-row-original">
                                 {{ trans('menu::messages.tree.declared_label', ['label' => $group->declaredLabel]) }}
                             </div>
@@ -254,7 +261,8 @@
                                             @include('menu::manager._badges', ['row' => $item])
                                         </div>
 
-                                        @if ($item->renamed && $item->declaredLabel !== null)
+                                        {{-- Same rule as the section header above. --}}
+                                        @if ($item->rewordedHere())
                                             <div class="mn-row-original">
                                                 {{ trans('menu::messages.tree.declared_label', ['label' => $item->declaredLabel]) }}
                                             </div>

@@ -106,7 +106,7 @@ it('allows an entry the admin created to change section', function (): void {
     MenuCustomItem::create([
         'surface' => WRITER_SURFACE, 'key' => MenuCustomItem::keyForSlug('handbook'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Handbook'], 'icon' => 'menu',
+        'label' => ['*' => 'Handbook'], 'icon' => 'menu',
         'url_kind' => 'internal', 'url_value' => '/rui/handbook', 'target' => 'self',
         'active_patterns' => ['rui/handbook*'], 'enabled' => true,
     ]);

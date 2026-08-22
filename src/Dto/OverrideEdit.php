@@ -29,11 +29,25 @@ final class OverrideEdit
      *                node on every render, so "no opinion" would leave it hidden
      *                for ever. This state only became expressible in W1.1, when
      *                hide() started tombstoning instead of deleting.
-     * @param array<string, string>|null $labels per-locale literal labels. null
-     *        = not renamed in any language. NEVER the empty array: an override
-     *        that renames nothing is indistinguishable in the UI from one that
-     *        renames everything, and NavTree::relabelLiteral() refuses [] for
-     *        the same reason. UpdateNodeRequest maps "every field blank" to null.
+     * @param array<string, string>|null $labels the literal labels, keyed by
+     *        locale code EXCEPT for the one reserved key
+     *        Support\LabelMap::EVERY_LANGUAGE ('*'), which means "this label, in
+     *        every language". Read LabelMap for the resolution order and for why
+     *        the shared entry is a key of its own rather than the default
+     *        locale's entry promoted.
+     *
+     *        Four shapes, and they are four different instructions:
+     *          null                    not renamed at all — the state of nearly
+     *                                  every node;
+     *          ['*' => 'x']            renamed to "x" in every language;
+     *          ['de' => 'x']           renamed in German only, every other
+     *                                  language keeps the built-in wording;
+     *          ['*' => 'x','de' => 'y'] both, German winning for German.
+     *
+     *        NEVER the empty array: an override that renames nothing is
+     *        indistinguishable in the UI from one that renames everything, and
+     *        NavTree::relabelLiteral() refuses [] for the same reason.
+     *        UpdateNodeRequest maps "every field blank" to null.
      * @param list<string>|null $active null = the declared patterns stand.
      *        Never the empty list: core refuses an item whose `active` and
      *        `active_routes` are both empty, and nothing this plugin can read

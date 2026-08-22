@@ -98,12 +98,20 @@ final class OverrideApplier
     public const SLUG = 'acelle/menu';
 
     /**
-     * The label a custom node falls back to in a locale the admin did not fill.
+     * The label a custom node falls back to in a language it carries no wording
+     * for at all.
      *
-     * Never rendered in a locale they DID fill: `label_override` wins in
-     * NavCatalog::preview() and in NavRenderer::label(). It exists because
-     * `label_key` is a REQUIRED field of the shape and because a node with no
-     * wording at all in some locale must say so, rather than print its key.
+     * `label_key` is a REQUIRED field of the shape, so every custom node must
+     * name one; this is what it names, and a node with no wording in some
+     * language says so rather than printing its key.
+     *
+     * UNREACHABLE FOR A WELL-FORMED ROW since the shared label arrived. A custom
+     * node must carry Support\LabelMap::EVERY_LANGUAGE ('*') — the form requires
+     * the box and CustomItemWriter refuses a draft without it — and that entry
+     * answers in every language a per-language entry does not. It is kept, and
+     * kept honest, because a row written before that requirement, or one
+     * hand-edited since, still resolves through here and must say what it is
+     * rather than render an internal key at a customer.
      */
     public const FALLBACK_LABEL_KEY = 'menu::messages.custom_item_fallback';
 
@@ -157,9 +165,16 @@ final class OverrideApplier
         // perform, structure first and presentation after.
         $groups = $this->applyHides($groups, $surface, $plan);
 
-        // ── PHASE 5 ── relabel: order-independent. A hidden node IS relabelled,
-        // deliberately — the rename is part of what it comes back to when the
-        // hide is lifted, and the Manager reads it off the same tree.
+        // ── PHASE 5 ── relabel: order-independent. The stored map is written
+        // into the node verbatim, '*' entry and all — NavTree::relabelLiteral()
+        // takes any non-empty string key and the RESOLUTION order lives in
+        // NavRenderer::label(), which is the one place that decides what a
+        // locale sees. Nothing here expands '*' into per-locale entries: doing
+        // so would freeze the answer for the languages enabled today.
+        //
+        // A hidden node IS relabelled, deliberately — the rename is part of what
+        // it comes back to when the hide is lifted, and the Manager reads it off
+        // the same tree.
         $groups = $this->applyRelabels($groups, $surface, $plan);
 
         // ── PHASE 6 ── icon / active: order-independent.
@@ -507,9 +522,10 @@ final class OverrideApplier
 
             if ($labels === null || $labels === []) {
                 $this->refuse($surface, $entry['key'], sprintf(
-                    "Menu override row #%d stores a label override for '%s' that is empty or is not "
-                    . 'a map of locale => text, and it was REFUSED. The writer refuses both, so the '
-                    . 'row was hand-written or written by an older release.',
+                    "Menu override row #%d stores a label override for '%s' that is empty, is not a "
+                    . "map of text, or keys an entry by something that is neither '*' nor a locale "
+                    . 'code, and it was REFUSED. The writer refuses all three, so the row was '
+                    . 'hand-written or written by an older release.',
                     (int) $row->id,
                     $entry['key'],
                 ));

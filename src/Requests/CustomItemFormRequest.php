@@ -10,6 +10,7 @@ use Acelle\Menu\Rules\NavGroupExists;
 use Acelle\Menu\Rules\NavItemExists;
 use Acelle\Menu\Rules\RenderableNavIcon;
 use Acelle\Menu\Rules\SafeNavUrl;
+use Acelle\Menu\Support\LabelMap;
 use Acelle\Menu\Support\LocaleChoice;
 use App\Services\Nav\NavSurface;
 use Illuminate\Validation\Rule;
@@ -49,8 +50,12 @@ abstract class CustomItemFormRequest extends AdminRequest
             'placement'  => ['required', 'string', Rule::enum(Placement::class)],
             'anchor_key' => $this->anchorRules(),
 
+            // The shared box is what makes the map non-empty; checkLabels()
+            // below is where "and it must be the SHARED one" is asked, because
+            // `required_array_keys:*` would report the missing key by a name
+            // ('*') that appears on no screen.
             'labels'   => ['required', 'array'],
-            'labels.*' => ['nullable', 'string', 'max:191'],
+            'labels.*' => LabelMap::boxRules(),
 
             'enabled' => ['sometimes', 'boolean'],
         ];
@@ -101,6 +106,17 @@ abstract class CustomItemFormRequest extends AdminRequest
             'active'   => $this->activeRules(),
             'active.*' => ['required', 'string', 'max:191', 'regex:/^\S+$/'],
         ];
+    }
+
+    /**
+     * Only the label boxes need custom wording; every other field on these forms
+     * is named on screen exactly as Laravel names it.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return LabelMap::boxMessages();
     }
 
     public function withValidator(Validator $validator): void
@@ -276,27 +292,41 @@ abstract class CustomItemFormRequest extends AdminRequest
         $labels = $this->labels();
         $codes  = LocaleChoice::activeCodes();
 
-        foreach (array_keys($labels) as $locale) {
-            if (!in_array($locale, $codes, true)) {
-                $v->errors()->add('labels', trans('menu::messages.error.locale_unknown', ['locale' => $locale]));
+        // Before anything is read out of the map: if a language code were
+        // literally '*', the shared box and that language's box would post to
+        // one key and one of them would silently win.
+        LabelMap::assertReservedKeyIsNotALanguage($codes);
+
+        foreach (array_keys($labels) as $key) {
+            // The shared box is not a language and is not checked against the
+            // enabled ones: it is the entry that applies whatever they are.
+            if ($key === LabelMap::EVERY_LANGUAGE) {
+                continue;
+            }
+
+            if (!in_array($key, $codes, true)) {
+                $v->errors()->add('labels', trans('menu::messages.error.locale_unknown', ['locale' => $key]));
             }
         }
 
-        $default = LocaleChoice::defaultCode();
-
-        // A custom node's wording comes entirely from this field — there is no
-        // built-in label behind it to fall back on — so the language most of
-        // this installation reads must be filled in. Without it the node would
-        // render its own internal fallback key.
-        if (!array_key_exists($default, $labels)) {
-            $v->errors()->add('labels', trans('menu::messages.error.default_label_required', [
-                'locale' => $default,
-            ]));
+        // A node the admin invents has NO built-in wording behind it, so the
+        // shared name is what every language it does not name falls back to.
+        // Without it, each of those languages would render this plugin's own
+        // "Untitled menu entry" — a real state OverrideApplier::FALLBACK_LABEL_KEY
+        // exists to describe honestly, and never one an admin means to create.
+        //
+        // Asked here rather than with `required_array_keys:*` because that rule
+        // reports the missing key by its storage name, and '*' is a string that
+        // appears on no screen. This sentence names the box.
+        if (LabelMap::shared($labels) === null) {
+            $v->errors()->add('labels', trans('menu::messages.error.shared_label_required'));
         }
     }
 
     /**
-     * @return array<string, string> locale => label, blanks dropped
+     * @return array<string, string> the labels, blanks dropped. Keyed by locale
+     *         code plus, when the shared box was filled in, the reserved
+     *         LabelMap::EVERY_LANGUAGE key.
      */
     private function labels(): array
     {
@@ -308,18 +338,20 @@ abstract class CustomItemFormRequest extends AdminRequest
 
         $labels = [];
 
-        foreach ($raw as $locale => $label) {
-            if (!is_string($locale) || !is_string($label)) {
+        foreach ($raw as $key => $label) {
+            if (!is_string($key) || !is_string($label)) {
                 continue;
             }
 
             $trimmed = trim($label);
 
-            // A blank field is "I did not translate this one", and the renderer
-            // falls back to the item's label_key for that locale. It is not a
-            // label of zero characters.
+            // A blank box is "I did not name this one", which for a language
+            // means it inherits the shared name. It is not a label of zero
+            // characters, and the shared box is stripped by the same rule —
+            // which is what makes the "shared name is required" check above see
+            // a box of spaces as the empty box it is.
             if ($trimmed !== '') {
-                $labels[$locale] = $trimmed;
+                $labels[$key] = $trimmed;
             }
         }
 

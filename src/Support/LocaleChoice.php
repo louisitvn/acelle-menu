@@ -50,6 +50,11 @@ final class LocaleChoice
      * headed "German" it is one they can fill in. The code travels alongside
      * because it is what the field POSTS under and what the row stores.
      *
+     * These fill the "Other languages" disclosure ONLY. The box an admin sees
+     * first is the shared one, which names no language at all and posts under
+     * Support\LabelMap::EVERY_LANGUAGE — so this list is no longer the whole of
+     * a form's wording section, and no entry in it is special.
+     *
      * @return list<array{code: string, name: string}>
      */
     public static function activeLocales(): array
@@ -66,25 +71,14 @@ final class LocaleChoice
         return $rows;
     }
 
-    /**
-     * The locale a custom item MUST carry a label for: without it the item has
-     * no wording at all in the language most of this installation reads.
-     */
-    public static function defaultCode(): string
-    {
-        $default = Language::getFirstDefaultLanguage();
-
-        // No default language row is a broken installation, not a state with a
-        // sensible stand-in: every page of the application resolves its wording
-        // through it. Failing here names the cause; falling back to 'en' would
-        // let the admin save labels the rest of the app never reads.
-        if ($default === null) {
-            throw new \RuntimeException(
-                'No default language is configured, so the Menu Manager cannot decide which label '
-                . 'a custom menu item is required to carry. Set a default language under Languages.',
-            );
-        }
-
-        return (string) $default->code;
-    }
+    // There is deliberately no defaultCode() here any more.
+    //
+    // It existed to answer one question: which single language a custom menu
+    // node MUST carry a label for, since such a node has no built-in wording
+    // behind it. The shared label (Support\LabelMap::EVERY_LANGUAGE) answers
+    // that question better — it covers every language at once, including ones
+    // enabled after the node was created — so the requirement moved to the
+    // shared box and the site default stopped being special. Keeping the method
+    // would leave a second, weaker idea of "the language that matters" for a
+    // future screen to pick up by mistake.
 }

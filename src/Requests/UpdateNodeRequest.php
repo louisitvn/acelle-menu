@@ -9,6 +9,7 @@ use Acelle\Menu\Rules\ActivePatternsEditable;
 use Acelle\Menu\Rules\NavGroupExists;
 use Acelle\Menu\Rules\NavNodeKnown;
 use Acelle\Menu\Rules\RenderableNavIcon;
+use Acelle\Menu\Support\LabelMap;
 use Acelle\Menu\Support\LocaleChoice;
 use Acelle\Menu\Support\SurfaceNodes;
 use App\Services\Nav\NavSurface;
@@ -30,6 +31,13 @@ use Illuminate\Validation\Validator;
  * deriving the third from the current tree would silently DROP a stored
  * "always shown" the moment the plugin that hid the node was disabled — the
  * un-hide would look like "no opinion" and the next save would erase it.
+ *
+ * `labels` arrives from a form with ONE box on show — the shared name, which
+ * posts under Support\LabelMap::EVERY_LANGUAGE ('*') — plus one box per
+ * installed language behind a disclosure. Every box posts on every save,
+ * disclosure open or shut, so this request sees the whole map either way and
+ * "the admin cleared the German box" is expressible rather than being confused
+ * with "the German box was not rendered".
  */
 final class UpdateNodeRequest extends AdminRequest
 {
@@ -56,11 +64,17 @@ final class UpdateNodeRequest extends AdminRequest
             'visibility' => ['sometimes', 'string', Rule::in(self::VISIBILITY)],
 
             // A blank field is not a missing field: it is "stop renaming this
-            // node in this language", which is why `labels.*` is nullable rather
-            // than required_with. toDto() strips the blanks; a form where every
-            // language is blank becomes a null override, never [].
+            // node here", which is why the element rule is nullable rather than
+            // required_with. toDto() strips the blanks; a form where every box
+            // is blank becomes a null override, never [].
+            //
+            // The `.*` here is Laravel's EVERY-ELEMENT wildcard and has nothing
+            // to do with LabelMap::EVERY_LANGUAGE, which is a literal key inside
+            // the array. The two spellings coincide and mean different things;
+            // the element rule covers the shared box exactly as it covers every
+            // language box, which is what we want either way.
             'labels'   => ['sometimes', 'array'],
-            'labels.*' => ['nullable', 'string', 'max:191'],
+            'labels.*' => LabelMap::boxRules(),
 
             'moved_to_group' => ['nullable', 'string', 'max:191', new NavGroupExists($surface)],
 
@@ -81,6 +95,17 @@ final class UpdateNodeRequest extends AdminRequest
         ];
     }
 
+    /**
+     * Only the label boxes need custom wording; every other field on this form
+     * is named on screen exactly as Laravel names it.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return LabelMap::boxMessages();
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $v): void {
@@ -94,7 +119,20 @@ final class UpdateNodeRequest extends AdminRequest
             // Hoisted out of the loop: one query, not one per language filled in.
             $codes = LocaleChoice::activeCodes();
 
+            // Before anything is read out of the map: if a language code were
+            // literally '*', the shared box and that language's box would post
+            // to one key and one of them would silently win. Refuse rather than
+            // pick — see LabelMap::assertReservedKeyIsNotALanguage().
+            LabelMap::assertReservedKeyIsNotALanguage($codes);
+
             foreach (array_keys($this->labelInput()) as $locale) {
+                // The shared box is not a language and is not checked against
+                // the enabled ones: it is the entry that applies whatever they
+                // are.
+                if ($locale === LabelMap::EVERY_LANGUAGE) {
+                    continue;
+                }
+
                 if (!in_array($locale, $codes, true)) {
                     $v->errors()->add('labels', trans('menu::messages.error.locale_unknown', [
                         'locale' => $locale,
@@ -153,9 +191,16 @@ final class UpdateNodeRequest extends AdminRequest
     }
 
     /**
-     * The per-locale rename, with blanks dropped.
+     * The rename, with blanks dropped.
      *
-     * @return array<string, string>|null null = renamed in no language
+     * Keyed by locale code plus, when the shared box was filled in, the reserved
+     * LabelMap::EVERY_LANGUAGE key. Both are treated identically here — a blank
+     * box is dropped whichever box it is, which is what makes "clear the shared
+     * name but keep my German one" and "clear my German one but keep the shared
+     * name" both expressible in one save.
+     *
+     * @return array<string, string>|null null = every box was blank, so this
+     *         node is renamed nowhere
      */
     private function labels(): ?array
     {

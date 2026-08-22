@@ -45,6 +45,26 @@
 |      and a radio that silently rewrites half the form is worse than two
 |      honest entry points.
 |
+|   5. `form.label` ("Label (:locale)"), `form.locale_default`,
+|      `form.label_help` and `form.custom_label_help` are RETIRED, and
+|      `error.default_label_required` with them. They belonged to a wording
+|      section that rendered ONE BOX PER INSTALLED LANGUAGE — nineteen of them
+|      on a fully translated install — with nothing that meant "all of them".
+|      Which language an admin had renamed was therefore an accident of which
+|      box they happened to fill; an automated test filled the alphabetically
+|      first one (Czech), believed it had renamed the menu, and the English
+|      sidebar was of course unchanged.
+|
+|      The replacement is ONE box that means every language
+|      (`form.label_shared`, stored under the reserved `label_override` key '*')
+|      plus a native <details> disclosure holding the per-language boxes
+|      (`form.other_languages`). `error.shared_label_required` replaces
+|      `error.default_label_required`: a node the admin invents needs a name
+|      that applies everywhere, not a name in one nominated language.
+|      `error.label_not_text` and `error.label_too_long` are new — they replace
+|      Laravel's own "The labels.* field …", which names a field that appears on
+|      no screen and whose '*' reads as a wildcard.
+|
 | DO NOT PRUNE `attention.orphan_override`, `attention.orphan_anchor` or
 | `attention.deprecated_key` because a grep for `menu::messages.` in the views
 | does not find them. They are resolved INDIRECTLY, through
@@ -160,10 +180,15 @@ return array (
     'form.hidden_help'               => 'Appearance only — see the note above. The page stays reachable by its address.',
     'form.hidden_locked'             => 'An add-on removed this entry from the menu. It cannot be put back from here, and the platform does not record which add-on did it. Your own setting is kept and takes effect again if the add-on stops removing it.',
 
-    'form.label'                     => 'Label (:locale)',
-    'form.locale_default'            => 'Default',
-    'form.label_help'                => 'Leave a language blank to keep the built-in wording for it.',
-    'form.custom_label_help'         => 'A language you leave blank falls back to the default one.',
+    // ONE box on show, and it means every language. `form.label`,
+    // `form.locale_default`, `form.label_help` and `form.custom_label_help` are
+    // RETIRED with the form that needed them — see delta 5 in the header.
+    'form.label_shared'              => 'Name (used in every language)',
+    'form.label_shared_help'         => 'This name replaces the built-in one everywhere, in every language. Leave it blank to keep the built-in name.',
+    'form.custom_label_shared_help'  => 'The name people see, in every language. You can give a language its own name below.',
+    'form.other_languages'           => 'Other languages',
+    'form.other_languages_help'      => 'Give a language a name of its own. Leave one blank and it uses the name above — or the built-in name, if you left that blank too. The grey text in each box is the name that language will get.',
+    'form.other_languages_custom_help' => 'Give a language a name of its own. Leave one blank and it uses the name above. The grey text in each box is the name that language will get.',
 
     'form.icon'                      => 'Icon',
     'form.icon_help'                 => 'Pick one of the suggested names, or type any icon name the application can render.',

@@ -12,7 +12,6 @@
       $locale        string   the language the tree was being read in; posted
                      back so a save returns there
       $locales       list<array{code:string,name:string}>
-      $defaultLocale string
       $anchors       list<array{key:string,label:string,is_group:bool}>
                      EVERY live node on this surface, groups included. Filtered
                      client-side by placement; the server validates it again
@@ -33,10 +32,50 @@
     $isEdit = $item !== null;
 
     /**
-     * Stored per-locale labels. On create there are none; the cast gives an
-     * array, so an empty one is the honest starting state rather than a null.
+     * The stored labels. On create there are none; the cast gives an array, so
+     * an empty one is the honest starting state rather than a null.
+     *
+     * Keyed by locale code plus the reserved LabelMap::EVERY_LANGUAGE ('*'),
+     * which means "this label, in every language" — see the Wording section.
      */
     $labels = $isEdit ? $item->label : [];
+
+    /** The key the shared box posts under, and the length every box allows. */
+    $sharedKey = \Acelle\Menu\Support\LabelMap::EVERY_LANGUAGE;
+    $maxLabel  = \Acelle\Menu\Support\LabelMap::MAX_LENGTH;
+
+    /**
+     * Every box's value. old() first — a refused save wins, INCLUDING a box the
+     * admin deliberately emptied — then what is stored.
+     *
+     * old('labels.*') reads the LITERAL key '*': Arr::get walks dotted segments
+     * and does not expand wildcards. Only the validation rule list spells
+     * `labels.*` as "every element".
+     */
+    $sharedBox = \Acelle\Menu\Support\LabelMap::box(
+        old('labels.' . $sharedKey),
+        $labels[$sharedKey] ?? null,
+    );
+
+    $languageBoxes = [];
+
+    foreach ($locales as $language) {
+        $languageBoxes[$language['code']] = \Acelle\Menu\Support\LabelMap::box(
+            old('labels.' . $language['code']),
+            // Absent = this language was never named, the normal state.
+            $labels[$language['code']] ?? null,
+        );
+    }
+
+    /**
+     * OPEN on load when the admin already has a per-language wording of their
+     * own — returning to an entry you customised and not seeing the
+     * customisation is how it gets silently overwritten — and open when a label
+     * was refused, because a refusal folded out of sight cannot be acted on.
+     */
+    $languagesOpen = array_filter($languageBoxes, static fn (string $v): bool => $v !== '') !== []
+        || $errors->has('labels')
+        || $errors->has('labels.*');
 
     $placement      = old('placement', $isEdit ? $item->placement : 'append');
     $anchorKey      = old('anchor_key', $isEdit ? $item->anchor_key : '');
@@ -88,35 +127,72 @@
             @endif
         </div>
 
-        {{-- ── Wording, per language ────────────────────────────────────── --}}
+        {{-- ── Wording ──────────────────────────────────────────────────────
+             ONE box on show, and it means EVERY language. Same change, and the
+             same reason, as the node form: a box per installed language with
+             nothing meaning "all of them" made the language an admin had named
+             an accident of which box they happened to fill.
+
+             REQUIRED here, unlike on the node form. A node the admin invents has
+             no built-in wording behind it: with no shared name, every language
+             they did not open the disclosure for would render the plugin's own
+             "Untitled menu entry" fallback.
+        --}}
         <div class="mc-side-panel-section">
             <div class="mc-side-panel-section-title">{{ trans('menu::messages.form.section_wording') }}</div>
 
-            <div class="mn-form-locales">
-                @foreach ($locales as $language)
-                    <div class="mc-form-group">
-                        <label class="mc-form-label {{ $language['code'] === $defaultLocale ? 'mc-form-required' : '' }}"
-                               for="mn-clabel-{{ $language['code'] }}">
-                            {{ trans('menu::messages.form.label', ['locale' => $language['name']]) }}
-                            @if ($language['code'] === $defaultLocale)
-                                <span class="mc-badge mc-badge-default mc-badge-xs">{{ trans('menu::messages.form.locale_default') }}</span>
-                            @endif
-                        </label>
+            <div class="mc-form-group">
+                <label class="mc-form-label mc-form-required" for="mn-clabel-shared">
+                    {{ trans('menu::messages.form.label_shared') }}
+                </label>
 
-                        <input type="text"
-                               class="mc-form-input"
-                               id="mn-clabel-{{ $language['code'] }}"
-                               name="labels[{{ $language['code'] }}]"
-                               maxlength="191"
-                               {{ $language['code'] === $defaultLocale ? 'required' : '' }}
-                               {{-- Absent = this language was never filled in;
-                                    the entry falls back to the default one. --}}
-                               value="{{ old('labels.' . $language['code'], $labels[$language['code']] ?? '') }}">
-                    </div>
-                @endforeach
+                <input type="text"
+                       class="mc-form-input"
+                       id="mn-clabel-shared"
+                       name="labels[{{ $sharedKey }}]"
+                       data-menu-shared-label
+                       required
+                       maxlength="{{ $maxLabel }}"
+                       value="{{ $sharedBox }}">
+
+                <p class="mc-form-help">{{ trans('menu::messages.form.custom_label_shared_help') }}</p>
             </div>
 
-            <p class="mc-form-help">{{ trans('menu::messages.form.custom_label_help') }}</p>
+            {{-- A NATIVE <details> — the platform's mc-explainer is one
+                 (components.css C23). Not mc-collapsible-card: that folds with
+                 JavaScript and cannot be opened without it, and these are real
+                 inputs the no-JS page must reach. `open` is server-rendered, so
+                 the panel never paints shut over a value or an error. --}}
+            <details class="mc-explainer mc-explainer-sm mn-form-languages" {{ $languagesOpen ? 'open' : '' }}>
+                <summary>{{ trans('menu::messages.form.other_languages') }}</summary>
+
+                <div class="mc-explainer-body">
+                    <p>{{ trans('menu::messages.form.other_languages_custom_help') }}</p>
+
+                    <div class="mn-form-locales">
+                        @foreach ($locales as $language)
+                            <div class="mc-form-group">
+                                <label class="mc-form-label" for="mn-clabel-{{ $language['code'] }}">
+                                    {{ $language['name'] }}
+                                </label>
+
+                                <input type="text"
+                                       class="mc-form-input"
+                                       id="mn-clabel-{{ $language['code'] }}"
+                                       name="labels[{{ $language['code'] }}]"
+                                       data-menu-language-label
+                                       maxlength="{{ $maxLabel }}"
+                                       value="{{ $languageBoxes[$language['code']] }}"
+                                       {{-- The word this language ACTUALLY gets
+                                            if the box stays empty: the shared
+                                            name as it now reads. Empty only
+                                            while the required box above is. --}}
+                                       placeholder="{{ $sharedBox }}">
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </details>
         </div>
 
         {{-- ── Placement ────────────────────────────────────────────────── --}}

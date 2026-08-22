@@ -307,21 +307,41 @@ final class MenuCatalogReader
 
         $labels = $override === null ? null : $override->label_override;
 
+        // The wording with no override of ours on it. For a node the admin
+        // renamed, this is the "Originally: …" line; for everything else it
+        // equals the effective label and the UI does not print it twice.
+        //
+        // null for the two heading-less sections, which declare no label_key —
+        // a declared state, not a missing value.
+        $declared = $row['label_key'] === null ? null : (string) trans($row['label_key'], [], $locale);
+
         return new ManagerRow(
             isGroup: $row['is_group'],
             key: $key,
             parentKey: $row['parent_key'],
             groupKey: $row['group_key'],
             labelKey: $row['label_key'],
-            // The wording with no override of ours on it. For a node the admin
-            // renamed, this is the "Originally: …" line; for everything else it
-            // equals the effective label and the UI does not print it twice.
-            declaredLabel: $row['label_key'] === null ? null : (string) trans($row['label_key'], [], $locale),
-            // Recomputed rather than taken straight from label_preview: the
-            // stored map is the authority on what the admin typed for THIS
-            // locale, and effectiveLabel() refuses a corrupt entry rather than
-            // letting it reach the page as an array.
-            effectiveLabel: $this->effectiveLabel($row, $labels, $locale),
+            declaredLabel: $declared,
+            // THE PLATFORM'S OWN ANSWER, taken verbatim and never recomputed
+            // here. `label_preview` is NavCatalog::preview() over the node as
+            // the whole chain left it — this plugin's stored rename already
+            // written in by applyRelabels, and any other contributor's wording
+            // too — resolved by the same rule NavRenderer::label() uses for the
+            // customer's sidebar.
+            //
+            // This reader used to re-derive it from the stored row, and that was
+            // wrong in both directions. It could not see a CUSTOM node's own
+            // wording, which lives on the node rather than on an override row;
+            // and for a map holding one good entry and one corrupt one it showed
+            // the good entry while the applier refused the whole row, so the
+            // Manager displayed a label the customer never saw. Re-deriving also
+            // means a second copy of the resolution order — including the '*'
+            // step — in a class that is not the one the menu renders through.
+            //
+            // A corrupt stored map cannot reach this line as an array: the
+            // applier refuses such a row outright and the node keeps its
+            // declared wording, which is what `label_preview` then reports.
+            effectiveLabel: $row['label_preview'],
             icon: $row['icon'],
             gateSentence: $row['gate'],
             active: $row['active'],
@@ -341,40 +361,6 @@ final class MenuCatalogReader
             customItemId: $custom === null ? null : (int) $custom->id,
             inHiddenSection: $inHiddenSection,
         );
-    }
-
-    /**
-     * @param CatalogRow $row
-     * @param array<string, mixed>|null $labels the STORED map, deliberately typed
-     *        as mixed values: the column promises locale => text and a
-     *        hand-edited row does not have to keep that promise
-     */
-    private function effectiveLabel(array $row, ?array $labels, string $locale): ?string
-    {
-        if ($labels !== null && array_key_exists($locale, $labels)) {
-            $label = $labels[$locale];
-
-            // is_string, because `label_override` is an Eloquent `array` cast
-            // over a JSON column and a row hand-edited in the database can hold
-            // anything — `{"en":{"nested":"oops"}}` returned an ARRAY here and
-            // crashed this page with a TypeError while the customer sidebar
-            // carried on refusing the row correctly. The page that repairs a
-            // corrupt row must not be the one thing the corrupt row kills.
-            //
-            // Falling through is NOT the silent fallback this project forbids:
-            // attention() lists exactly these rows as
-            // AttentionKind::CorruptOverride, naming the row and offering to
-            // delete it, and the applier records a durable fault for the same
-            // row on every render.
-            if (is_string($label)) {
-                return $label;
-            }
-        }
-
-        // No override in THIS locale falls through to the declared wording,
-        // never to another locale's override — the same rule
-        // NavTree::relabelLiteral() and NavCatalog::preview() follow.
-        return $row['label_preview'];
     }
 
     // ─────────────────────────────────────────────────────────────────────────

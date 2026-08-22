@@ -72,6 +72,15 @@
     </span>
 @endif
 
+{{-- "There is a wording customisation on this entry" — in SOME language or in
+     every one of them. Deliberately not per-language: an admin who renamed only
+     German must still be able to find that row while reading the tree in
+     English, and this chip is what points them at it.
+
+     Whether the wording actually CHANGES in the language on screen is a
+     different question, answered by ManagerRow::rewordedHere(), which is what
+     gates the "Originally: …" line in _tree.blade.php. The two disagree exactly
+     when they should: renamed-in-German-only, read in English. --}}
 @if ($row->renamed)
     <span class="mc-badge mc-badge-outline mc-badge-sm">{{ trans('menu::messages.tree.renamed') }}</span>
 @endif

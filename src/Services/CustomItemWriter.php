@@ -10,6 +10,7 @@ use Acelle\Menu\Models\MenuCustomItem;
 use Acelle\Menu\Models\MenuOverride;
 use Acelle\Menu\Nav\OverrideApplier;
 use Acelle\Menu\Nav\Placement;
+use Acelle\Menu\Support\LabelMap;
 use Acelle\Menu\Support\SurfaceNodes;
 use App\Services\Nav\Exceptions\NavContributionException;
 use App\Services\Nav\NavIcons;
@@ -182,10 +183,20 @@ final class CustomItemWriter
             throw InvalidEdit::emptyLabelOverride($key);
         }
 
-        foreach ($draft->labels as $locale => $label) {
-            if (!is_string($locale) || $locale === '' || $label === '') {
+        foreach ($draft->labels as $labelKey => $label) {
+            if (!is_string($labelKey) || $labelKey === '' || $label === '') {
                 throw InvalidEdit::emptyLabelOverride($key);
             }
+        }
+
+        // A node the admin invents has no built-in wording behind it, so the
+        // shared entry is what every language they did not name falls back to.
+        // Without it the node renders FALLBACK_LABEL_KEY — "Untitled menu entry"
+        // — in each of those languages, which is an honest description of a
+        // state nobody means to create. The form requires the box; this is the
+        // line behind it.
+        if (LabelMap::shared($draft->labels) === null) {
+            throw InvalidEdit::missingSharedLabel($key);
         }
 
         if ($draft->isGroup) {

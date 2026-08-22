@@ -71,8 +71,12 @@ final class NodeController extends Controller
             'surface'       => $navSurface,
             'locale'        => $locale,
             'view'          => $view,
+            // Every enabled language, for the "Other languages" disclosure. No
+            // default-language code travels with them any more: the box that
+            // matters is the shared one, which applies whatever the site default
+            // is, and marking one language "Default" beside it would suggest
+            // that language still has a status the shared name took away.
             'locales'       => LocaleChoice::activeLocales(),
-            'defaultLocale' => LocaleChoice::defaultCode(),
             // The STORED visibility instruction, spelled as the form spells it.
             // Derived from the stored row and NEVER from the tree: a stored
             // "shown" whose hider has since been disabled looks identical to

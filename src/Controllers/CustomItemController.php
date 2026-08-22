@@ -118,8 +118,12 @@ final class CustomItemController extends Controller
             'locale'        => $locale,
             'isGroup'       => $isGroup,
             'formAction'    => $formAction,
+            // Every enabled language, for the "Other languages" disclosure. No
+            // default-language code travels with them any more: the box that
+            // matters is the shared one, which applies whatever the site default
+            // is, and marking one language "Default" beside it would suggest
+            // that language still has a status the shared name took away.
             'locales'       => LocaleChoice::activeLocales(),
-            'defaultLocale' => LocaleChoice::defaultCode(),
             'anchors'       => $this->anchorChoices($this->reader->view($surface, $locale)),
         ];
 

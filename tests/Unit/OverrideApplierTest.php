@@ -394,7 +394,7 @@ it('inserts a custom item at its anchor', function (): void {
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('help'), 'is_group' => false,
         'placement' => 'after', 'anchor_key' => 'audience.lists',
-        'label' => ['en' => 'Help'], 'icon' => 'help',
+        'label' => ['*' => 'Help'], 'icon' => 'help',
         'url_kind' => 'internal', 'url_value' => '/rui/help', 'target' => 'self',
         'active_patterns' => ['rui/help*'], 'enabled' => true,
     ]);
@@ -407,14 +407,14 @@ it('inserts a custom group, then an item anchored to it — phase 1 before phase
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('extra'), 'is_group' => true,
         'placement' => 'after', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Extra'], 'enabled' => true,
+        'label' => ['*' => 'Extra'], 'enabled' => true,
     ]);
 
     // Created SECOND, so only groups-before-items ordering makes this resolve.
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('extra_one'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'acelle/menu::extra',
-        'label' => ['en' => 'One'], 'icon' => 'menu',
+        'label' => ['*' => 'One'], 'icon' => 'menu',
         'url_kind' => 'internal', 'url_value' => '/rui/one', 'target' => 'self',
         'active_patterns' => ['rui/one*'], 'enabled' => true,
     ]);
@@ -429,7 +429,7 @@ it('marks a custom item whose anchor vanished and leaves the tree intact', funct
     $row = MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('help'), 'is_group' => false,
         'placement' => 'after', 'anchor_key' => 'audience.deleted_in_v5',
-        'label' => ['en' => 'Help'], 'icon' => 'help',
+        'label' => ['*' => 'Help'], 'icon' => 'help',
         'url_kind' => 'internal', 'url_value' => '/rui/help', 'target' => 'self',
         'active_patterns' => ['rui/help*'], 'enabled' => true,
     ]);
@@ -448,7 +448,7 @@ it('refuses a custom row whose stored placement is outside the enum, without tak
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('help'), 'is_group' => false,
         'placement' => 'sideways',   // only reachable by hand-editing the database
         'anchor_key' => 'audience.lists',
-        'label' => ['en' => 'Help'], 'icon' => 'help',
+        'label' => ['*' => 'Help'], 'icon' => 'help',
         'url_kind' => 'internal', 'url_value' => '/rui/help', 'target' => 'self',
         'active_patterns' => ['rui/help*'], 'enabled' => true,
     ]);
@@ -463,7 +463,7 @@ it('skips a disabled custom item entirely', function (): void {
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('help'), 'is_group' => false,
         'placement' => 'after', 'anchor_key' => 'audience.lists',
-        'label' => ['en' => 'Help'], 'icon' => 'help',
+        'label' => ['*' => 'Help'], 'icon' => 'help',
         'url_kind' => 'internal', 'url_value' => '/rui/help', 'target' => 'self',
         'active_patterns' => ['rui/help*'], 'enabled' => false,
     ]);
@@ -512,7 +512,7 @@ it('moves an item the admin created into another section', function (): void {
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('help'), 'is_group' => false,
         'placement' => 'append', 'anchor_key' => 'audience',
-        'label' => ['en' => 'Help'], 'icon' => 'help',
+        'label' => ['*' => 'Help'], 'icon' => 'help',
         'url_kind' => 'internal', 'url_value' => '/rui/help', 'target' => 'self',
         'active_patterns' => ['rui/help*'], 'enabled' => true,
     ]);
@@ -543,7 +543,7 @@ it('puts a custom SECTION at the very TOP when its placement is prepend', functi
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('top'), 'is_group' => true,
         'placement' => 'prepend', 'anchor_key' => '',
-        'label' => ['en' => 'Top'], 'enabled' => true,
+        'label' => ['*' => 'Top'], 'enabled' => true,
     ]);
 
     $out = applied(tree());
@@ -558,7 +558,7 @@ it('still puts a custom SECTION at the very END when its placement is append', f
     MenuCustomItem::create([
         'surface' => SURFACE_VALUE, 'key' => MenuCustomItem::keyForSlug('tail'), 'is_group' => true,
         'placement' => 'append', 'anchor_key' => '',
-        'label' => ['en' => 'Tail'], 'enabled' => true,
+        'label' => ['*' => 'Tail'], 'enabled' => true,
     ]);
 
     expect(groupKeys(applied(tree())))->toBe(['audience', 'sending', 'acelle/menu::tail']);
