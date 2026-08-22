@@ -77,9 +77,28 @@ class ServiceProvider extends Base
      */
     public function boot()
     {
-        // Run plugin migrations when the plugin is activated.
-        // Place migration files in database/migrations/ inside the plugin folder.
-        // Safe to register even if the plugin has no migrations — the folder will just be empty.
+        /*
+         * Migrations reach the database by TWO routes, and both are needed.
+         *
+         * The activation hook below is what the scaffold ships and what most
+         * plugins in this fleet use. It fires exactly once, when an admin turns
+         * the plugin on — which is correct for a first install and USELESS for
+         * an upgrade: `activate_plugin_*` does not fire when an already-active
+         * plugin is updated in place, so every migration shipped after the
+         * first release would never run. A plugin that cannot be migrated is a
+         * plugin that cannot be patched.
+         *
+         * loadMigrationsFrom() registers the path with the framework, so a
+         * plain `php artisan migrate` during an upgrade picks up whatever is
+         * new. acelle/ai, acelle/landing and acelle/messenger already do this;
+         * baokim, braintree, console, ecommerce, paystack and the scaffold do
+         * not, and carry the same latent defect.
+         *
+         * Both are kept because they cover different moments, and running a
+         * migration twice is a no-op — the migrations table is the arbiter.
+         */
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+
         Hook::on('activate_plugin_acelle/menu', function () {
             \Artisan::call('migrate', [
                 '--path' => 'storage/app/plugins/acelle/menu/database/migrations',
