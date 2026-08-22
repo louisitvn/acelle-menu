@@ -258,31 +258,25 @@
                 <div class="mc-form-group">
                     <label class="mc-form-label" for="mn-icon">{{ trans('menu::messages.form.icon') }}</label>
 
-                    {{-- A combobox, not a select: the platform renders a fixed
-                         set of bespoke icons AND accepts any Material Symbols
-                         ligature. Suggesting the first while still accepting the
-                         second is exactly what NavIcons::assertRenderable()
-                         allows, and the server re-checks it either way. --}}
-                    <input type="text"
-                           class="mc-form-input"
-                           id="mn-icon"
-                           name="icon"
-                           list="mn-icon-names"
-                           maxlength="64"
-                           {{-- A null $iconOverride is the real state "the admin
-                                never changed this icon"; the field is then empty
-                                and the declared icon shows as the placeholder.
-                                $row->icon itself is NOT coalesced — this block is
-                                inside @unless($row->isGroup) and an item always
-                                declares one. --}}
-                           value="{{ old('icon', $iconOverride ?? '') }}"
-                           placeholder="{{ $row->icon }}">
-
-                    <datalist id="mn-icon-names">
-                        @foreach (\App\Services\Nav\NavIcons::MC_ICON_NAMES as $name)
-                            <option value="{{ $name }}"></option>
-                        @endforeach
-                    </datalist>
+                    {{-- A preview, a box and a grid — not a bare combobox. The
+                         platform renders a fixed set of bespoke icons AND accepts
+                         any Material Symbols ligature, which is exactly what
+                         NavIcons::assertRenderable() allows and what the server
+                         re-checks; the picker suggests the first without closing
+                         the door on the second. --}}
+                    @include('menu::manager._icon_picker', [
+                        'id'    => 'mn-icon',
+                        'name'  => 'icon',
+                        // A null $iconOverride is the real state "the admin never
+                        // changed this icon": the box is then empty and the
+                        // DECLARED icon shows as the placeholder, which is also
+                        // what the preview draws. $row->icon itself is NOT
+                        // coalesced — this block sits inside @unless($row->isGroup)
+                        // and an item always declares one.
+                        'value'       => old('icon', $iconOverride ?? ''),
+                        'placeholder' => $row->icon,
+                        'required'    => false,
+                    ])
 
                     <p class="mc-form-help">{{ trans('menu::messages.form.icon_help') }}</p>
                 </div>

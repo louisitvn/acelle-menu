@@ -171,6 +171,9 @@ return array (
     'form.other_languages_custom_help' => 'Give a language a name of its own. Leave one blank and it uses the name above. The grey text in each box is the name that language will get.',
 
     'form.icon'                      => 'Icon',
+    'form.icon_browse'          => 'Browse icons',
+    'form.icon_search'          => 'Filter by name',
+    'form.icon_no_match'        => 'No icon name matches that.',
     'form.icon_help'                 => 'Pick one of the suggested names, or type any icon name the application can render.',
 
     'form.move_to_group'             => 'Move to section',

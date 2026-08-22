@@ -541,6 +541,138 @@
      * opens (it is a real <details>), and the resolution the server performs on
      * save is unchanged. Nothing here is a validation rule or a value.
      */
+    /**
+     * Icon picker: click a tile to choose, type to filter, preview what you get.
+     *
+     * The field WORKS WITHOUT THIS. The grid is server-rendered inside a native
+     * <details>, so with JavaScript off an admin opens it, reads the names and
+     * types one into the box — which is exactly what the field was before, plus
+     * pictures. Everything below is the convenience layer, and it is written to
+     * fail closed: if a hook is missing the field degrades to that same box
+     * rather than throwing on every keystroke.
+     *
+     * The preview CLONES the tile's markup instead of building an SVG. The host
+     * owns those shapes (mc-icon.blade.php is a 130-arm switch); re-implementing
+     * even one of them here would be a second copy of a thing that changes.
+     */
+    function bindIconPicker(scope) {
+        Array.prototype.forEach.call(
+            scope.querySelectorAll('[data-menu-icon-field]'),
+            function (field) {
+                if (field.dataset.menuBound === '1') {
+                    return;
+                }
+
+                field.dataset.menuBound = '1';
+
+                var input = field.querySelector('[data-menu-icon-input]');
+                var preview = field.querySelector('[data-menu-icon-preview]');
+                var grid = field.querySelector('[data-menu-icon-grid]');
+                var search = field.querySelector('[data-menu-icon-search]');
+                var empty = field.querySelector('[data-menu-icon-empty]');
+
+                if (!input || !grid) {
+                    return;
+                }
+
+                var tiles = Array.prototype.slice.call(
+                    grid.querySelectorAll('[data-menu-icon-option]')
+                );
+
+                function tileFor(name) {
+                    for (var i = 0; i < tiles.length; i++) {
+                        if (tiles[i].getAttribute('data-menu-icon-option') === name) {
+                            return tiles[i];
+                        }
+                    }
+
+                    return null;
+                }
+
+                function syncPreview() {
+                    // The typed value wins; a blank box falls back to the
+                    // placeholder, which is the icon the entry actually renders
+                    // with today. Neither means "draw nothing", not "draw a
+                    // guess".
+                    var name = input.value.trim() || input.getAttribute('placeholder') || '';
+                    var tile = name ? tileFor(name) : null;
+
+                    tiles.forEach(function (t) {
+                        t.classList.toggle(
+                            'is-selected',
+                            t.getAttribute('data-menu-icon-option') === input.value.trim()
+                        );
+                    });
+
+                    if (!preview) {
+                        return;
+                    }
+
+                    if (tile) {
+                        // Everything except the caption — the tile carries a name
+                        // label the preview square has no room for.
+                        var art = tile.querySelector('.mc-icon, svg, .material-symbols-rounded');
+                        preview.innerHTML = art ? art.outerHTML : '';
+
+                        return;
+                    }
+
+                    if (name) {
+                        // Not one of ours: the host also renders any Material
+                        // Symbols ligature, so show it as one. An unknown word
+                        // simply draws nothing, which is the honest preview of
+                        // what the server will refuse.
+                        var span = document.createElement('span');
+                        span.className = 'material-symbols-rounded';
+                        span.textContent = name;
+                        preview.innerHTML = '';
+                        preview.appendChild(span);
+
+                        return;
+                    }
+
+                    preview.innerHTML = '';
+                }
+
+                grid.addEventListener('click', function (e) {
+                    var tile = e.target.closest('[data-menu-icon-option]');
+
+                    if (!tile) {
+                        return;
+                    }
+
+                    input.value = tile.getAttribute('data-menu-icon-option');
+                    // Tell any listener the value moved. Setting .value alone
+                    // fires nothing, and a form that validates on input would
+                    // never learn the field is now filled.
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    syncPreview();
+                });
+
+                input.addEventListener('input', syncPreview);
+
+                if (search) {
+                    search.addEventListener('input', function () {
+                        var term = search.value.trim().toLowerCase();
+                        var shown = 0;
+
+                        tiles.forEach(function (t) {
+                            var hit = t.getAttribute('data-menu-icon-option').indexOf(term) !== -1;
+                            t.hidden = !hit;
+                            shown += hit ? 1 : 0;
+                        });
+
+                        if (empty) {
+                            empty.hidden = shown !== 0;
+                        }
+                    });
+                }
+
+                syncPreview();
+            }
+        );
+    }
+
     function bindSharedLabel(scope) {
         var shared = scope.querySelector('[data-menu-shared-label]');
 
@@ -602,6 +734,7 @@
         // BEFORE the early return below: the wording section is on BOTH forms,
         // and the return only means "this one is not the custom-node form".
         bindSharedLabel(scope);
+        bindIconPicker(scope);
 
         var form = scope.querySelector('[data-menu-custom-form]');
 

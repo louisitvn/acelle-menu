@@ -127,7 +127,7 @@
                 </div>
             @else
                 <div class="mc-form-group">
-                    <label class="mc-form-label mc-form-required" for="mn-slug">{{ trans('menu::messages.form.slug') }}</label>
+                    <label class="mc-form-label required" for="mn-slug">{{ trans('menu::messages.form.slug') }}</label>
                     <input type="text"
                            class="mc-form-input"
                            id="mn-slug"
@@ -156,7 +156,7 @@
             <div class="mc-side-panel-section-title">{{ trans('menu::messages.form.section_wording') }}</div>
 
             <div class="mc-form-group">
-                <label class="mc-form-label mc-form-required" for="mn-clabel-shared">
+                <label class="mc-form-label required" for="mn-clabel-shared">
                     {{ trans('menu::messages.form.label_shared') }}
                 </label>
 
@@ -214,7 +214,7 @@
             <div class="mc-side-panel-section-title">{{ trans('menu::messages.form.section_placement') }}</div>
 
             <div class="mc-form-group">
-                <label class="mc-form-label mc-form-required" for="mn-placement">{{ trans('menu::messages.form.placement') }}</label>
+                <label class="mc-form-label required" for="mn-placement">{{ trans('menu::messages.form.placement') }}</label>
 
                 <select class="mc-form-select" id="mn-placement" name="placement" required data-menu-placement>
                     <option value="after"   {{ $placement === 'after'   ? 'selected' : '' }}>{{ trans('menu::messages.form.placement_after') }}</option>
@@ -267,22 +267,17 @@
                 <div class="mc-side-panel-section-title">{{ trans('menu::messages.form.section_appearance') }}</div>
 
                 <div class="mc-form-group">
-                    <label class="mc-form-label mc-form-required" for="mn-cicon">{{ trans('menu::messages.form.icon') }}</label>
+                    <label class="mc-form-label required" for="mn-cicon">{{ trans('menu::messages.form.icon') }}</label>
 
-                    <input type="text"
-                           class="mc-form-input"
-                           id="mn-cicon"
-                           name="icon"
-                           list="mn-icon-names-custom"
-                           required
-                           maxlength="64"
-                           value="{{ old('icon', $isEdit ? $item->icon : '') }}">
-
-                    <datalist id="mn-icon-names-custom">
-                        @foreach (\App\Services\Nav\NavIcons::MC_ICON_NAMES as $name)
-                            <option value="{{ $name }}"></option>
-                        @endforeach
-                    </datalist>
+                    @include('menu::manager._icon_picker', [
+                        'id'          => 'mn-cicon',
+                        'name'        => 'icon',
+                        'value'       => old('icon', $isEdit ? $item->icon : ''),
+                        // An admin-created entry inherits no icon from anywhere,
+                        // so there is nothing for a blank box to fall back to.
+                        'placeholder' => null,
+                        'required'    => true,
+                    ])
 
                     <p class="mc-form-help">{{ trans('menu::messages.form.icon_help') }}</p>
                 </div>
@@ -322,7 +317,7 @@
                 </div>
 
                 <div class="mc-form-group">
-                    <label class="mc-form-label mc-form-required" for="mn-url">{{ trans('menu::messages.form.url_value') }}</label>
+                    <label class="mc-form-label required" for="mn-url">{{ trans('menu::messages.form.url_value') }}</label>
                     <input type="text"
                            class="mc-form-input mc-mono-field"
                            id="mn-url"
@@ -375,7 +370,7 @@
                          (CustomItemFormRequest::activeRules), so switching the
                          link type after this page rendered cannot save a state
                          the server refuses. --}}
-                    <label class="mc-form-label {{ $urlKind === 'external' ? '' : 'mc-form-required' }}"
+                    <label class="mc-form-label {{ $urlKind === 'external' ? '' : 'required' }}"
                            for="mn-cactive-field">{{ trans('menu::messages.form.active_patterns') }}</label>
 
                     <div class="mc-tag-input"
