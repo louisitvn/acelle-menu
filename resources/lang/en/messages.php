@@ -95,6 +95,8 @@ return array (
     'tree.group_order_hint'          => 'Use the arrows or drag a section, then save.',
 
     // ── Actions ──────────────────────────────────────────────────────────────
+    'action.add_entry'          => 'Add entry',
+    'action.add_entry_here'     => 'Add an entry to this section',
     'action.edit'                    => 'Edit',
     'action.custom_settings'         => 'Entry settings',
     'action.save'                    => 'Save',

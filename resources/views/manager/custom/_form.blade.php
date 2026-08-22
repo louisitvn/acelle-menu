@@ -77,8 +77,22 @@
         || $errors->has('labels')
         || $errors->has('labels.*');
 
+    /*
+     * On CREATE the anchor may be pre-chosen by the caller: the tree's per-section
+     * "Add entry" button links here with the section it was clicked in, so the
+     * admin lands on a form already pointed at the place they were looking at
+     * instead of re-picking it from a list of thirty.
+     *
+     * It is a PREFILL, not a lock — the select is still there and still free.
+     * An anchor the surface does not know is simply not among the options, so a
+     * hand-edited query string cannot smuggle one in; the anchor rules on the
+     * request are what actually enforce it, and they run either way.
+     */
     $placement      = old('placement', $isEdit ? $item->placement : 'append');
-    $anchorKey      = old('anchor_key', $isEdit ? $item->anchor_key : '');
+    $anchorKey      = old(
+        'anchor_key',
+        $isEdit ? $item->anchor_key : (string) request()->query('anchor_key', ''),
+    );
     $urlKind        = old('url_kind', $isEdit ? $item->url_kind : 'internal');
     // active_patterns is NULL by schema for a section, which declares no
     // highlight rule at all — a real domain null, not an unfilled column. The

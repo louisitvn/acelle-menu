@@ -186,6 +186,25 @@
                             @include('refactor.components.icons.mc-icon', ['icon' => 'chevron-down', 'size' => 16])
                         </button>
 
+                        {{-- Add an entry INTO THIS SECTION. The page-level "New
+                             entry" button exists too, but it opens a form whose
+                             anchor defaults to nothing, so an admin looking at
+                             one section had to re-find it in a list of every
+                             node on the surface. This carries the section with
+                             it. It is only a prefill — the anchor select on the
+                             form is unchanged and still free. --}}
+                        <a href="{{ route('plugin.acelle.menu.custom.create', [
+                                    'surface'    => $view->surface->value,
+                                    'locale'     => $view->locale,
+                                    'anchor_key' => $group->key,
+                                ]) }}"
+                           class="mc-btn mc-btn-ghost mc-btn-sm"
+                           data-menu-panel
+                           data-menu-panel-title="{{ trans('menu::messages.action.add_entry_here') }}"
+                           data-menu-panel-subtitle="{{ $group->effectiveLabel ?? $group->key }}">
+                            {{ trans('menu::messages.action.add_entry') }}
+                        </a>
+
                         <a href="{{ route('plugin.acelle.menu.node.edit', ['surface' => $view->surface->value, 'key' => $group->key, 'locale' => $view->locale]) }}"
                            class="mc-btn mc-btn-secondary mc-btn-sm"
                            data-menu-panel
@@ -350,20 +369,30 @@
                         </ul>
                     @endif
 
-                    {{-- The two note strings live on the element rather than in
+                    {{-- No entries, no order to save. The bar used to render for
+                         an empty section too, and its button could only ever
+                         fail: with no rows there is no `ordered_keys[]` to post,
+                         so the request refused it as "the ordered keys field is
+                         required" — a validation message about a field the admin
+                         never saw, for an action that was never possible. The
+                         honest fix is not to offer the button.
+
+                         The two note strings live on the element rather than in
                          the script, so the wording stays translatable and the
                          script stays free of copy. --}}
-                    <div class="mn-order-bar"
-                         data-menu-order-bar
-                         data-menu-note-clean="{{ trans('menu::messages.tree.order_hint') }}"
-                         data-menu-note-dirty="{{ trans('menu::messages.tree.order_unsaved') }}">
-                        <span class="mn-order-bar-note" data-menu-order-note>
-                            {{ trans('menu::messages.tree.order_hint') }}
-                        </span>
-                        <button type="submit" name="save_order" value="1" class="mc-btn mc-btn-secondary mc-btn-sm">
-                            {{ trans('menu::messages.action.save_order') }}
-                        </button>
-                    </div>
+                    @if (!empty($node['items']))
+                        <div class="mn-order-bar"
+                             data-menu-order-bar
+                             data-menu-note-clean="{{ trans('menu::messages.tree.order_hint') }}"
+                             data-menu-note-dirty="{{ trans('menu::messages.tree.order_unsaved') }}">
+                            <span class="mn-order-bar-note" data-menu-order-note>
+                                {{ trans('menu::messages.tree.order_hint') }}
+                            </span>
+                            <button type="submit" name="save_order" value="1" class="mc-btn mc-btn-secondary mc-btn-sm">
+                                {{ trans('menu::messages.action.save_order') }}
+                            </button>
+                        </div>
+                    @endif
                 </form>
             </section>
         @endforeach
