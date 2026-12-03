@@ -71,8 +71,11 @@ final class MenuCatalogReader
             $locale,
             $this->rows($catalog, $overrideByKey, $customs, $locale),
             $this->attention($surface, $overrides, $customs, $byKey),
-            NavFault::unresolved(),
-            NavFaults::openCount(),
+            // The kinds an admin can act on (NavFaultKind::isOperatorActionable()).
+            // The legacy-layout fault is the platform's own debt — developer work,
+            // still recorded and logged by core, not a row on this page.
+            NavFault::unresolvedOperatorActionable(),
+            NavFaults::openOperatorActionableCount(),
             $this->liveKeys($surface, $locale),
         );
     }

@@ -23,8 +23,10 @@
     $sourceIsCustom = $row->isCustom;
 @endphp
 
+{{-- One colour per source, so the eye finds the origin before reading it:
+     built in blue, added by you teal, from a plugin purple. --}}
 @if ($sourceIsCore)
-    <span class="mc-badge mc-badge-default mc-badge-sm">{{ trans('menu::messages.tree.source_core') }}</span>
+    <span class="mc-badge mc-badge-blue mc-badge-sm">{{ trans('menu::messages.tree.source_core') }}</span>
 @elseif ($sourceIsCustom)
     <span class="mc-badge mc-badge-teal mc-badge-sm">{{ trans('menu::messages.tree.source_custom') }}</span>
 @else

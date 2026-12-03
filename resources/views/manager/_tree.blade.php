@@ -132,10 +132,15 @@
                     </span>
 
                     <div class="mn-group-head-text">
-                        <div class="mn-group-name {{ $group->effectiveLabel === null ? 'is-unnamed' : '' }}">
-                            <span>{{ $group->effectiveLabel ?? trans('menu::messages.tree.group_unnamed') }}</span>
+                        <div class="mn-group-name">
+                            {{-- Only the stand-in name is italic and muted, not the
+                                 badges beside it. --}}
+                            <span class="mn-group-label {{ $group->effectiveLabel === null ? 'is-unnamed' : '' }}">{{ $group->effectiveLabel ?? trans('menu::messages.tree.group_unnamed') }}</span>
 
-                            <span class="mc-badge mc-badge-default mc-badge-sm">{{ trans('menu::messages.tree.group') }}</span>
+                            <span class="mc-badge mc-badge-default mc-badge-sm">
+                                @include('refactor.components.icons.mc-icon', ['icon' => 'layers', 'size' => 12])
+                                {{ trans('menu::messages.tree.group') }}
+                            </span>
 
                             @include('menu::manager._badges', ['row' => $group])
                         </div>
@@ -150,15 +155,17 @@
                             </div>
                         @endif
 
-                        <div class="mn-row-original">
-                            <span class="mn-key">{{ $group->key }}</span>
-                        </div>
+                        {{-- The key and what decides the section's visibility, on
+                             ONE line.
 
-                        {{-- gateSentence is null for every group BY INVARIANT — a
+                             gateSentence is null for every group BY INVARIANT — a
                              group carries no visibility predicate. That is a
                              declared state with its own sentence, not a missing
                              value to paper over. --}}
-                        <div class="mn-gate">{{ trans('menu::messages.tree.group_gate') }}</div>
+                        <div class="mn-row-meta">
+                            <span class="mn-key">{{ $group->key }}</span>
+                            <span class="mn-gate">{{ trans('menu::messages.tree.group_gate') }}</span>
+                        </div>
                     </div>
 
                     <div class="mn-row-actions">
@@ -278,6 +285,27 @@
                                                  may be label-less. --}}
                                             <span>{{ $item->effectiveLabel }}</span>
                                             @include('menu::manager._badges', ['row' => $item])
+
+                                            {{-- The visibility condition, as a badge on the
+                                                 name line. The sentence is core's, never
+                                                 evaluated or re-derived here; only its closing
+                                                 full stop is dropped, because a badge is a
+                                                 label, not a sentence — the whole sentence is
+                                                 the tooltip.
+
+                                                 SUPPRESSED inside a tombstoned section. The
+                                                 sentence is still TRUE of the item's own gate —
+                                                 but the item does not render at all, so
+                                                 "Always visible" next to it states the opposite
+                                                 of what the customer sees. The muted chip
+                                                 _badges prints says why instead. --}}
+                                            @if ($item->gateSentence !== null && !$item->inHiddenSection)
+                                                <span class="mc-badge mc-badge-default mc-badge-sm mn-gate-badge"
+                                                      title="{{ $item->gateSentence }}">
+                                                    @include('refactor.components.icons.mc-icon', ['icon' => 'eye', 'size' => 12])
+                                                    {{ rtrim($item->gateSentence, '.') }}
+                                                </span>
+                                            @endif
                                         </div>
 
                                         {{-- Same rule as the section header above. --}}
@@ -287,39 +315,27 @@
                                             </div>
                                         @endif
 
-                                        <div class="mn-row-original">
+                                        {{-- The key and where the entry highlights, on ONE
+                                             line. --}}
+                                        <div class="mn-row-meta">
                                             <span class="mn-key">{{ $item->key }}</span>
-                                        </div>
 
-                                        {{-- Printed verbatim. Never evaluated, never re-derived.
+                                            <span class="mn-active">
+                                                <span>{{ trans('menu::messages.tree.highlights_on_label') }}</span>
+                                                @forelse ($item->active as $pattern)
+                                                    <code>{{ $pattern }}</code>
+                                                @empty
+                                                    <span>{{ trans('menu::messages.tree.highlights_none') }}</span>
+                                                @endforelse
 
-                                             SUPPRESSED inside a tombstoned section. The
-                                             sentence is core's and it is still TRUE of the
-                                             item's own gate — but the item does not render
-                                             at all, so printing "Always visible" next to it
-                                             states the opposite of what the customer sees.
-                                             The muted chip _badges prints says why instead.
-                                             Nothing is re-worded here: the sentence is shown
-                                             or it is not. --}}
-                                        @if ($item->gateSentence !== null && !$item->inHiddenSection)
-                                            <div class="mn-gate">{{ $item->gateSentence }}</div>
-                                        @endif
-
-                                        <div class="mn-active">
-                                            <span>{{ trans('menu::messages.tree.highlights_on_label') }}</span>
-                                            @forelse ($item->active as $pattern)
-                                                <code>{{ $pattern }}</code>
-                                            @empty
-                                                <span>{{ trans('menu::messages.tree.highlights_none') }}</span>
-                                            @endforelse
-
-                                            @unless ($item->editableActive)
-                                                {{-- READ-ONLY for built-in items. Saying so here,
-                                                     next to the value, is the whole reason the
-                                                     node form disables the field rather than
-                                                     hiding it. --}}
-                                                <span>· {{ trans('menu::messages.tree.active_readonly') }}</span>
-                                            @endunless
+                                                @unless ($item->editableActive)
+                                                    {{-- READ-ONLY for built-in items. Saying so here,
+                                                         next to the value, is the whole reason the
+                                                         node form disables the field rather than
+                                                         hiding it. --}}
+                                                    <span>· {{ trans('menu::messages.tree.active_readonly') }}</span>
+                                                @endunless
+                                            </span>
                                         </div>
                                     </div>
 

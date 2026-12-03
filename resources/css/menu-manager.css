@@ -18,6 +18,31 @@
  * ========================================================================= */
 
 /* --------------------------------------------------------------------------
+ * The language select, in the page header next to New entry / New section.
+ * The spinner is shown only while the select's navigation is in flight
+ * (index.blade.php's page script adds .is-loading).
+ * ----------------------------------------------------------------------- */
+.mn-locale-form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.mn-locale-icon {
+    display: inline-flex;
+    color: var(--color-text-muted);
+}
+
+.mn-locale-spinner {
+    display: none;
+}
+
+.mn-locale-form.is-loading .mn-locale-spinner {
+    display: inline-block;
+}
+
+/* --------------------------------------------------------------------------
  * Surface tabs. `.mc-tab-btn` is authored for <button>; these are <a> because
  * each surface is its own URL (no client-side pane switching), so the only
  * addition is killing the anchor underline.
@@ -92,7 +117,8 @@
     flex-wrap: wrap;
 }
 
-.mn-group-name.is-unnamed {
+/* Only the stand-in name of a heading-less section — not the badges beside it. */
+.mn-group-label.is-unnamed {
     color: var(--color-text-muted);
     font-style: italic;
     font-weight: var(--weight-medium);
@@ -166,6 +192,23 @@
 .mn-row-original {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
+}
+
+/* The key and its note (an entry's "Highlights on …", a section's visibility
+   rule) on one line, wrapping only when the row is too narrow. */
+.mn-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+/* A visibility condition can be a whole clause ("Visible when the plan allows
+   sender verification and …"), so this badge wraps instead of pushing the row
+   wider than the card. */
+.mn-gate-badge {
+    white-space: normal;
+    text-align: left;
 }
 
 /* --------------------------------------------------------------------------
@@ -275,10 +318,51 @@
     box-shadow: 0 0 0 var(--space-0-5) var(--color-teal);
 }
 
-/* The row that was just nudged, so a keyboard user can see what moved. */
-.mn-row.is-just-moved,
+/* The node that was just moved — by ↑/↓ or by a drop — fades in at its new
+   place and its band glows teal, then settles, so the eye lands on what moved.
+   An arrow move also slides in from the side it came from: moved up, it rises
+   from below; moved down, it drops from above (data-menu-moved-from, set by
+   menu-manager.js). The class is removed after the animation, so a second
+   move of the same node plays it again. */
+@keyframes mn-moved-in {
+    from { opacity: 0; transform: translateY(var(--mn-moved-offset, 0)); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes mn-moved-glow {
+    from { background: var(--color-teal-light); }
+    to   { background: transparent; }
+}
+
+@keyframes mn-moved-glow-head {
+    from { background: var(--color-teal-light); }
+    to   { background: var(--color-bg-subtle); }
+}
+
+[data-menu-moved-from="below"] { --mn-moved-offset: var(--space-3); }
+[data-menu-moved-from="above"] { --mn-moved-offset: calc(var(--space-3) * -1); }
+
+.mn-row.is-just-moved {
+    animation: mn-moved-in 0.35s ease-out, mn-moved-glow 1.4s ease-out;
+}
+
+.mn-group.is-just-moved {
+    animation: mn-moved-in 0.35s ease-out;
+}
+
 .mn-group.is-just-moved > .mn-group-head {
-    background: var(--color-teal-light);
+    animation: mn-moved-glow-head 1.4s ease-out;
+}
+
+/* No motion for those who asked for none: the glow alone still says what moved. */
+@media (prefers-reduced-motion: reduce) {
+    .mn-row.is-just-moved {
+        animation: mn-moved-glow 1.4s ease-out;
+    }
+
+    .mn-group.is-just-moved {
+        animation: none;
+    }
 }
 
 /* --------------------------------------------------------------------------

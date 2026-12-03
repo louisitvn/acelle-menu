@@ -20,11 +20,14 @@
     INPUT: none — this partial reads what it needs, because a Hook callback has
     no view data to be handed.
 
-    THE FAULT COUNT is deliberately unconditional and site-wide.
-    NavFaults::openCount() counts every open fault on every surface, not this
-    plugin's own; the badge is the operator's standing signal that the menu
-    contract is breached somewhere, and hiding it because "we did not cause it"
-    is exactly how a fault table nobody looks at accumulates.
+    THE FAULT COUNT is site-wide, and counts what an admin can act on.
+    NavFaults::openOperatorActionableCount() counts every open actionable fault
+    on every surface, not this plugin's own; the badge is the operator's
+    standing signal that the menu contract is breached somewhere, and hiding it
+    because "we did not cause it" is exactly how a fault table nobody looks at
+    accumulates. The one kind left out (the legacy layout, see
+    NavFaultKind::isOperatorActionable()) is the same failure from the other
+    side: a red count no admin can ever clear teaches them to ignore the badge.
 
     ADMIN ONLY. This group appears in the admin sidebar and links to admin
     routes; it never links into customer space, and nothing in customer space
@@ -32,7 +35,7 @@
 --}}
 
 @php
-    $openFaults = \App\Services\Nav\NavFaults::openCount();
+    $openFaults = \App\Services\Nav\NavFaults::openOperatorActionableCount();
 
     /** W1 declares one surface; cases() keeps this correct when core adds more. */
     $defaultSurface = \App\Services\Nav\NavSurface::cases()[0];

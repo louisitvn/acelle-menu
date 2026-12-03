@@ -158,9 +158,55 @@
     /*  Moving                                                               */
     /* ===================================================================== */
 
-    function flash(node) {
+    /** node → its pending clean-up timer, so a second move restarts the effect. */
+    var flashTimers = new WeakMap();
+
+    /**
+     * Fade the moved node in at its new place (menu-manager.css, .is-just-moved).
+     *
+     * @param {HTMLElement} node
+     * @param {'below'|'above'|null} from  the side it arrived from — an arrow move
+     *        slides it in from there; a drop only fades it.
+     */
+    function flash(node, from) {
+        window.clearTimeout(flashTimers.get(node));
+
+        // Restart the animation when the same node is moved again before the
+        // last one finished: drop the class, force a reflow, add it back.
+        node.classList.remove('is-just-moved');
+        void node.offsetWidth;
+
+        if (from === null) {
+            node.removeAttribute('data-menu-moved-from');
+        } else {
+            node.setAttribute('data-menu-moved-from', from);
+        }
+
         node.classList.add('is-just-moved');
-        window.setTimeout(function () { node.classList.remove('is-just-moved'); }, 900);
+
+        flashTimers.set(node, window.setTimeout(function () {
+            node.classList.remove('is-just-moved');
+            node.removeAttribute('data-menu-moved-from');
+        }, 1500));
+    }
+
+    /**
+     * The side a node arrives from when it moves in `direction`. Total over the
+     * two directions nudge() accepts.
+     *
+     * @param {'up'|'down'} direction
+     * @returns {'below'|'above'}
+     */
+    function arrivesFrom(direction) {
+        if (direction === 'up') {
+            return 'below';
+        }
+
+        if (direction === 'down') {
+            return 'above';
+        }
+
+        throw new Error('[menu] unknown move direction: ' + direction);
     }
 
     /**
@@ -305,7 +351,7 @@
             container.insertBefore(dragging, before ? over : over.nextSibling);
 
             over.classList.remove('is-drop-target', 'is-drop-target-before');
-            flash(dragging);
+            flash(dragging, null);
 
             refreshBoundaries(container);
             refreshDirty(container, root);
@@ -379,7 +425,7 @@
             var container = scopeOf(node);
 
             if (nudge(node, button.getAttribute('data-menu-move'))) {
-                flash(node);
+                flash(node, arrivesFrom(button.getAttribute('data-menu-move')));
                 refreshBoundaries(container);
                 refreshDirty(container, root);
 

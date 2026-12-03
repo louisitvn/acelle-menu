@@ -249,7 +249,9 @@ ordered on every save; gaps are not preserved.
 **A row whose target key no longer exists is never quietly skipped.** See §3.4.
 
 **No migration writes to any host table.** The plugin never touches `nav_faults` schema; it writes
-faults through `NavFaults::record()` and reads them through `NavFault::unresolved()`.
+faults through `NavFaults::record()` and reads them through `NavFault::unresolvedOperatorActionable()`
+(the kinds an admin can act on — `NavFaultKind::isOperatorActionable()`; the legacy-layout fault is
+developer work, recorded and logged by core but not listed here, 2026-12-03).
 
 ---
 
@@ -452,7 +454,7 @@ try {
 
 The admin sees it in the Menu Manager's **Needs attention** panel (§7.3), which is driven by
 `MenuOverride::missing()` ∪ `MenuCustomItem::whereNotNull('anchor_missing_since')` ∪
-`NavFault::unresolved()`. Two actions per row: **Migrate to…** (a select of live keys; writes the
+`NavFault::unresolvedOperatorActionable()`. Two actions per row: **Migrate to…** (a select of live keys; writes the
 new key and clears `missing_since`) and **Delete**. Nothing auto-heals.
 
 **Aliases are not orphans.** `NavTree` resolves `former_keys` itself inside every operation, so a
@@ -545,7 +547,7 @@ final class ManagerView
         public readonly array $attention,
         /** @var list<NavFault> */
         public readonly array $faults,
-        public readonly int $openFaultCount,          // NavFaults::openCount()
+        public readonly int $openFaultCount,          // NavFaults::openOperatorActionableCount()
     ) {}
 }
 ```
@@ -791,10 +793,10 @@ Components come from `docs/ui-refactor/UI.md`; nothing new is invented.
 |---|---|---|
 | `manager/index.blade.php` | Page shell: `mc-page-header` (title + "New item" / "New group" `mc-btn mc-btn-primary`), surface `mc-tabs` (one tab per `NavSurface::cases()`), the doctrine banner, the tree, the attention panel. Owns `@section('scripts')`. | `mc-page-header`, `mc-tabs`, `mc-alert mc-alert-info`, `mc-card` |
 | `manager/_tree.blade.php` | **Pure HTML, no `<script>`.** One `mc-card` per group; a group header row and one row per item. Per row: drag handle (`mc-icon` `drag_handle`), ↑/↓ buttons, icon, effective label + declared label as `mc-list-item-sub` when renamed, `mc-badge` for source (`core` grey / plugin purple / `custom` teal), `mc-badge-outline` "Hidden", amber `mc-chip` "hidden by `<slug>` — you have overridden this" (§8.4 point 6), the gate sentence as `mc-section-description`, `highlights on: <patterns>` as monospace text, and an Edit `mc-btn mc-btn-sm` opening the side panel. | `mc-card`, `mc-table-open`, `mc-badge`, `mc-chip`, `mc-icon`, `mc-btn` |
-| `manager/_attention.blade.php` | Orphan overrides + orphan anchors + `NavFault::unresolved()`, ERROR red / WARNING amber, with hit count, first-seen, contributing source; per row **Migrate to…** (`mc-form-select` + `mc-btn`), **Delete**, **Mark resolved**. Plus a "Re-check menu integrity" `mc-btn mc-btn-default` posting to `faults.recheck`. | `mc-card`, `mc-alert`, `mc-badge`, `mc-form-select` |
+| `manager/_attention.blade.php` | Orphan overrides + orphan anchors + `NavFault::unresolvedOperatorActionable()`, ERROR red / WARNING amber, with hit count, first-seen, contributing source; per row **Migrate to…** (`mc-form-select` + `mc-btn`), **Delete**, **Mark resolved**. Plus a "Re-check menu integrity" `mc-btn mc-btn-default` posting to `faults.recheck`. | `mc-card`, `mc-alert`, `mc-badge`, `mc-form-select` |
 | `manager/_node_form.blade.php` | The edit form for an existing node: Hidden `mc-toggle`, one `mc-form-input` per active locale for the label *(SUPERSEDED — see DELTA: ONE shared box, `labels[*]`, plus the per-language boxes inside `<details class="mc-explainer mc-explainer-sm">` rendered `open` when any per-language override exists or a label was refused)*, icon `mc-form-select`, move-to-group `mc-form-select`, active patterns `mc-tag-input` **disabled with the read-only rendering "highlights on: …" when `editableActive` is false**, Reset button. | `mc-side-panel` body, `mc-toggle`, `mc-form-input`, `mc-form-select`, `mc-explainer`, `mc-tag-input`, `mc-form-actions` |
 | `manager/custom/_form.blade.php` | Create/edit a custom item or group: `mc-radio-cards` for item-vs-group, slug, per-locale labels *(SUPERSEDED — see DELTA: same shared box + `mc-explainer` disclosure as the node form, except the shared box is **required** — a node the admin invents has no built-in wording behind it)*, icon select, placement `mc-form-select` + anchor `mc-form-select`, URL kind `mc-radio-cards` + value, target `mc-toggle`, active patterns `mc-tag-input`, enabled `mc-toggle`. | as above + `mc-radio-card` |
-| `partials/admin_sidebar_group.blade.php` | The `admin.sidebar.groups` HTML fragment: one `mc-nav-group` "Menus" with items Menus (`menu` icon) and Menu faults (`warning` icon) carrying an `mc-badge mc-badge-red` with `NavFaults::openCount()` when non-zero. Copy the structure of `acelle/messenger`'s partial exactly. | `mc-nav-group`, `mc-nav-item`, `mc-badge` |
+| `partials/admin_sidebar_group.blade.php` | The `admin.sidebar.groups` HTML fragment: one `mc-nav-group` "Menus" with items Menus (`menu` icon) and Menu faults (`warning` icon) carrying an `mc-badge mc-badge-red` with `NavFaults::openOperatorActionableCount()` when non-zero. Copy the structure of `acelle/messenger`'s partial exactly. | `mc-nav-group`, `mc-nav-item`, `mc-badge` |
 
 **Mandatory copy, verbatim, in `manager/index.blade.php` as an `mc-alert mc-alert-info` above the
 tree** (lang key `menu::messages.doctrine.presentation_not_auth`):

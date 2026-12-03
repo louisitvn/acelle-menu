@@ -14,7 +14,11 @@
                            customisation still spelled with a key the platform
                            has since renamed.
       2. $view->faults     Collection<NavFault>: the platform's own durable
-                           record, including faults other contributors caused.
+                           record, including faults other contributors caused —
+                           the kinds an admin can act on. The legacy-layout
+                           fault (NavFaultKind::isOperatorActionable() false) is
+                           developer work: core records and logs it, this panel
+                           does not list it.
       3. the re-check button, which re-runs the platform's integrity command.
 
     Nothing here auto-heals and nothing is hidden when it is inconvenient. Each

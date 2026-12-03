@@ -22,8 +22,9 @@ final class ManagerView
     /**
      * @param list<ManagerRow>            $rows      groups each followed by their items
      * @param list<AttentionRow>          $attention stored rows that no longer line up
-     * @param Collection<int, NavFault>   $faults    core's own open fault rows, worst first
-     * @param int                         $openFaultCount NavFaults::openCount(), across every surface
+     * @param Collection<int, NavFault>   $faults    core's open fault rows an admin can act on, worst first
+     *                                               (NavFault::unresolvedOperatorActionable())
+     * @param int                         $openFaultCount NavFaults::openOperatorActionableCount(), across every surface
      * @param list<string>                $liveKeys  every key this surface declares — the
      *                                               "Migrate to…" select's options
      */

@@ -106,6 +106,54 @@
         </div>
 
         <div class="mc-page-actions">
+            {{-- ── The language this page is ABOUT ───────────────────────────────
+                 The Manager edits per-locale wording, so the tree is drawn in ONE
+                 language and the header says which, next to the page's other
+                 actions. A GET form, because choosing a language is a navigation,
+                 not a save — and every POST on this page carries the same value
+                 back in a hidden field, so a save returns the admin to the
+                 language they were reading rather than to their own.
+
+                 With JS the select submits on change: it is disabled and a
+                 spinner shows beside it while the page loads (the page script
+                 below). Without JS the Show button in <noscript> does it.
+
+                 Rendered only where there is a choice to make: on a
+                 single-language installation the control would be a select with
+                 one option.
+            --}}
+            @if (count($locales) > 1)
+                <form method="GET"
+                      action="{{ route('plugin.acelle.menu.surface', ['surface' => $view->surface->value]) }}"
+                      class="mn-locale-form"
+                      data-menu-locale-form>
+                    <span class="mn-locale-icon" aria-hidden="true">
+                        @include('refactor.components.icons.mc-icon', ['icon' => 'globe', 'size' => 16])
+                    </span>
+
+                    <select id="mn-locale"
+                            name="locale"
+                            class="mc-form-select mc-select-inline"
+                            aria-label="{{ trans('menu::messages.page.language') }}"
+                            title="{{ trans('menu::messages.page.language') }}"
+                            data-menu-locale-select>
+                        @foreach ($locales as $choice)
+                            <option value="{{ $choice['code'] }}" {{ $choice['code'] === $view->locale ? 'selected' : '' }}>
+                                {{ $choice['name'] }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <span class="mc-spinner mc-spinner-sm mn-locale-spinner" aria-hidden="true"></span>
+
+                    <noscript>
+                        <button type="submit" class="mc-btn mc-btn-secondary mc-btn-sm">
+                            {{ trans('menu::messages.action.show_language') }}
+                        </button>
+                    </noscript>
+                </form>
+            @endif
+
             <a href="{{ route('plugin.acelle.menu.custom.create', ['surface' => $view->surface->value, 'locale' => $view->locale]) }}&is_group=0"
                class="mc-btn mc-btn-secondary">
                 @include('refactor.components.icons.mc-icon', ['icon' => 'add', 'size' => 16])
@@ -146,36 +194,6 @@
             </a>
         @endforeach
     </div>
-
-    {{-- ── The language this page is ABOUT ───────────────────────────────────
-         The Manager edits per-locale wording, so the tree is drawn in ONE
-         language and the page says which. A GET form, because choosing a
-         language is a navigation, not a save — and every POST on this page
-         carries the same value back in a hidden field, so a save returns the
-         admin to the language they were reading rather than to their own.
-
-         Rendered only where there is a choice to make: on a single-language
-         installation the control would be a select with one option.
-    --}}
-    @if (count($locales) > 1)
-        <form method="GET"
-              action="{{ route('plugin.acelle.menu.surface', ['surface' => $view->surface->value]) }}"
-              class="mn-locale-bar">
-            <label class="mc-form-label mc-form-label-sm" for="mn-locale">{{ trans('menu::messages.page.language') }}</label>
-
-            <select id="mn-locale" name="locale" class="mc-form-select mc-select-inline">
-                @foreach ($locales as $choice)
-                    <option value="{{ $choice['code'] }}" {{ $choice['code'] === $view->locale ? 'selected' : '' }}>
-                        {{ $choice['name'] }}
-                    </option>
-                @endforeach
-            </select>
-
-            <button type="submit" class="mc-btn mc-btn-secondary mc-btn-sm">
-                {{ trans('menu::messages.action.show_language') }}
-            </button>
-        </form>
-    @endif
 
     {{-- A REFUSED SAVE MUST LOOK LIKE ONE.
 
@@ -273,6 +291,41 @@
             McMenuManager.mount(root);
 
             // ── Delegated behaviours that belong to the PAGE, not the module ──
+
+            // The language select in the header submits on change. It is a
+            // navigation, so it shows its loading state the moment it fires:
+            // the select is disabled and the spinner beside it turns. Disabled
+            // AFTER requestSubmit(), which builds the request synchronously, so
+            // the chosen value still travels. Delegated from `document` because
+            // the header is outside this page's root.
+            document.addEventListener('change', function (e) {
+                var select = e.target.closest('[data-menu-locale-select]');
+
+                if (!select) {
+                    return;
+                }
+
+                var form = select.form;
+
+                form.classList.add('is-loading');
+
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+
+                select.disabled = true;
+            });
+
+            // Back/forward restores the page as it was left — select disabled,
+            // spinner turning — with nothing in flight. Undo both.
+            window.addEventListener('pageshow', function () {
+                document.querySelectorAll('[data-menu-locale-form]').forEach(function (form) {
+                    form.classList.remove('is-loading');
+                    form.querySelector('[data-menu-locale-select]').disabled = false;
+                });
+            });
 
             // Delegated from `document`, not from the tree root: the side panel
             // renders into #mc-sp-body, which the host appends to <body> —
