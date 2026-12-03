@@ -110,15 +110,6 @@ class ServiceProvider extends Base
         // by the `add_translation_file` hook in register() above.
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'menu');
 
-        // `menu.active` — the gate that makes every Manager URI 404 while the
-        // plugin is inactive. MUST be registered before loadRoutesFrom() below,
-        // because the route group names the alias.
-        //
-        // The routes exist whether or not the plugin is active: an inactive
-        // plugin's provider is still booted (docs/plugin/SOURCE_OF_TRUTH.md),
-        // so this middleware, not the absence of a route, is what refuses.
-        $this->app['router']->aliasMiddleware('menu.active', Middleware\MenuPluginActive::class);
-
         $this->registerNavigation();
         $this->registerAdminSidebar();
 
@@ -219,7 +210,7 @@ class ServiceProvider extends Base
         // fragment unconditionally, so without this a switched-off Menu Manager
         // still painted "Menu Manager" and "Menu faults" — with a red fault
         // badge — into the admin sidebar, both linking at URLs its own
-        // menu.active middleware then 404s, and cost six queries on every admin
+        // plugin.active middleware then refuses, and cost six queries on every admin
         // page render. A dead entry pointing at a 404 is a worse signal than no
         // entry.
         if (!PluginState::isActive()) {

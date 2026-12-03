@@ -738,7 +738,7 @@ Route::get('plugins/acelle/menu/icon.svg', …)->name('plugin.acelle.menu.icon')
 Route::get('plugins/acelle/menu/assets/menu-manager.js', …)
     ->name('plugin.acelle.menu.asset.js');
 
-Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard', 'menu.active'])
+Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard', 'plugin.active:acelle/menu'])
     ->prefix('plugins/acelle/menu')
     ->namespace('\Acelle\Menu\Controllers')
     ->group(function (): void {
@@ -768,24 +768,12 @@ Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard
 `tryFrom()`, because the route pattern already constrains it and a value that slips past is a bug
 worth a `ValueError`.
 
-**Inactive ⇒ 404.** `src/Middleware/MenuPluginActive.php`, alias `menu.active`, registered in
-`ServiceProvider::boot()` via `$this->app['router']->aliasMiddleware('menu.active', …)`:
-
-```php
-public function handle(Request $request, Closure $next): mixed
-{
-    // null = the plugin row is gone while the code is still autoloaded. Real state,
-    // not corruption — the plugin master index and the DB row are separate things.
-    $plugin = Plugin::getByName('acelle/menu');
-
-    abort_unless($plugin !== null && $plugin->isActive(), 404);
-
-    return $next($request);
-}
-```
-
-No `try/catch`. `acelle/console`'s version wraps this in `catch (\Throwable)` and swallows it; do
-**not** copy that — a broken `plugins` table must surface, not silently 404.
+**Inactive ⇒ refused by the host.** The gate is the host's `plugin.active:acelle/menu`
+(`App\Http\Middleware\PluginActive`, docs/plugin/SOURCE_OF_TRUTH.md). It replaced this plugin's own
+`MenuPluginActive` / `menu.active`, which answered a bare 404 that an admin read as a broken link: an
+admin is now told that the Menu Manager is off and offered the switch that turns it on. Both rules
+the old copy held are the host's now — a missing row counts as inactive, and a failing lookup (a
+broken `plugins` table) is not caught, so it surfaces instead of silently 404-ing.
 
 `DashboardController@index` redirects to `plugin.acelle.menu.surface` for
 `NavSurface::CustomerSidebar` (the only case in W1), because `composer.json`'s
@@ -1021,7 +1009,7 @@ produces phantom errors (`project_phpstan_symlink_plugin_path_artifact`).
 
 - Both tables, both models, the applier with all eight phases and the orphan contract.
 - Read service + write services + form requests + rules + DTOs as specified.
-- Routes, `menu.active` middleware, the admin sidebar entry.
+- Routes (gated by the host's `plugin.active:acelle/menu`), the admin sidebar entry.
 - Views: tree, node edit panel, custom item/group form, attention panel.
 - Keyboard-first reordering with a working no-JS path.
 - Translations (en master only; other locales come from `translation:upgrade`).

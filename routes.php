@@ -68,14 +68,16 @@ Route::get('plugins/acelle/menu/assets/menu-manager.js', function () {
 // ─────────────────────────────────────────────────────────────────────────────
 // The Manager itself.
 //
-// `menu.active` is what makes every URI below 404 while the plugin is inactive.
-// It has to be a middleware rather than a conditional route registration: the
-// provider of an inactive plugin is still booted, so these routes exist either
-// way, and a route that exists but is not gated would let an admin write rows
-// the (also inactive) applier will never apply.
+// `plugin.active:acelle/menu` (the host's App\Http\Middleware\PluginActive) is
+// what refuses every URI below while the plugin is inactive — an admin is shown
+// that the Menu Manager is off, with the switch that turns it on. It has to be a
+// middleware rather than a conditional route registration: the provider of an
+// inactive plugin is still booted, so these routes exist either way, and a route
+// that exists but is not gated would let an admin write rows the (also
+// inactive) applier will never apply.
 // ─────────────────────────────────────────────────────────────────────────────
 
-Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard', 'menu.active'])
+Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard', 'plugin.active:acelle/menu'])
     ->prefix('plugins/acelle/menu')
     ->namespace('\Acelle\Menu\Controllers')
     // Declared BEFORE group(), because group() registers the routes as it runs:

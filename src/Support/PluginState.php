@@ -33,7 +33,7 @@ use App\Model\Plugin;
  *   · It costs no connection, which matters because this runs before anything
  *     has established that a menu render needs the database at all.
  *
- * The DB row stays the oracle for the ADMIN UI: `MenuPluginActive` guards HTTP
+ * The DB row stays the oracle for the ADMIN UI: the host's `plugin.active` guards HTTP
  * access with `Plugin::getByName()`, where one query is free and where a broken
  * `plugins` table must surface as the error it is rather than as a 404. The two
  * are answering two different questions — "may this person open the Manager?"

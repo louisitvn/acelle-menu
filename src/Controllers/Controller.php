@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Acelle\Menu\Controllers;
 
-use Acelle\Menu\Middleware\MenuPluginActive;
+use Acelle\Menu\Nav\OverrideApplier;
 use Acelle\Menu\Support\LocaleChoice;
 use App\Http\Controllers\Controller as BaseController;
 use App\Model\Plugin;
@@ -78,16 +78,16 @@ abstract class Controller extends BaseController
      */
     protected function assetVersion(): string
     {
-        $plugin = Plugin::getByName(MenuPluginActive::PLUGIN);
+        $plugin = Plugin::getByName(OverrideApplier::SLUG);
 
-        // The `menu.active` middleware 404s a missing or inactive plugin before
+        // The `plugin.active` middleware refuses a missing or inactive plugin before
         // any action runs, so reaching here means the row is there. Naming that
         // beats `?->version ?? '0'`, which would dress a genuinely impossible
         // state up as a version number.
         if ($plugin === null) {
             throw new \LogicException(
                 'The Menu Manager rendered a page while its own plugin row was missing; the '
-                . 'menu.active middleware should have refused the request.',
+                . 'plugin.active middleware should have refused the request.',
             );
         }
 
