@@ -221,6 +221,38 @@ it('refuses an order that names one key twice', function (): void {
     expect($write)->toThrow(InvalidEdit::class);
 });
 
+it('saves the sections and a section\'s entries together, in one call', function (): void {
+    $reader   = new MenuCatalogReader();
+    $sections = array_reverse($reader->scopeKeys(writerSurface(), null, 'en'));
+    $entries  = array_reverse($reader->scopeKeys(writerSurface(), 'audience', 'en'));
+
+    writer()->reorderMany([
+        new OrderEdit(writerSurface(), null, $sections),
+        new OrderEdit(writerSurface(), 'audience', $entries),
+    ], 1);
+
+    $positionOf = fn (string $key): ?int => MenuOverride::where('key', $key)->value('position');
+
+    expect($positionOf($sections[0]))->toBe(0)
+        ->and($positionOf($entries[0]))->toBe(0)
+        ->and(MenuOverride::whereNotNull('position')->count())->toBe(count($sections) + count($entries));
+});
+
+it('writes nothing when one of the scopes is refused — all or nothing', function (): void {
+    $reader   = new MenuCatalogReader();
+    $sections = array_reverse($reader->scopeKeys(writerSurface(), null, 'en'));
+
+    $save = fn (): int => writer()->reorderMany([
+        new OrderEdit(writerSurface(), null, $sections),
+        new OrderEdit(writerSurface(), 'audience', ['audience.lists', 'audience.lists']),
+    ], 1);
+
+    // The sections were written first, then the second scope threw: the
+    // transaction takes the sections back with it.
+    expect($save)->toThrow(InvalidEdit::class)
+        ->and(MenuOverride::whereNotNull('position')->count())->toBe(0);
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Row lookup across a rename
 // ─────────────────────────────────────────────────────────────────────────────

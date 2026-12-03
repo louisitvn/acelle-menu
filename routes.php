@@ -119,6 +119,9 @@ Route::middleware(['web', 'not_installed', 'auth', 'backend', '2fa', 'demo_guard
 
         Route::post('order/{surface}', 'OrderController@store')
             ->name('plugin.acelle.menu.order.store');
+        // The page's one Save order button: every scope the admin changed.
+        Route::post('order/{surface}/batch', 'OrderController@storeBatch')
+            ->name('plugin.acelle.menu.order.batch');
 
         Route::get('custom/{surface}/create', 'CustomItemController@create')
             ->name('plugin.acelle.menu.custom.create');

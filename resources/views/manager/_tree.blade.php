@@ -36,13 +36,19 @@
       · Groups: ONE out-of-line <form id="mn-group-order"> that the group
         headers' controls join through the HTML `form=` attribute. Nesting the
         group form around the item forms is not legal HTML, and the `form=`
-        attribute is exactly the escape hatch for it. Form-associated controls
-        are submitted in DOCUMENT TREE ORDER, which is what makes dragging a
-        whole group card rewrite the group order correctly.
+        attribute is exactly the escape hatch for it.
       · With JS OFF the ↑/↓ controls are real submit buttons: they post
         `move_up=<key>` / `move_down=<key>` alongside the current order, and the
-        server performs the single-step move. Nothing here is a control that
-        silently does nothing without JS.
+        server performs the single-step move and saves it. Those forms exist
+        for that path only.
+      · With JS ON the arrows and drag-and-drop move rows in the page, and ONE
+        Save order bar (index.blade.php, [data-menu-save-bar]) appears the
+        moment anything differs from what was rendered. It saves every changed
+        scope in one request (plugin.acelle.menu.order.batch) — and only the
+        changed ones, so an untouched section is never pinned to today's
+        order. There is no save button per section any more: one per scope,
+        the section order's at the very bottom, was the save the admin could
+        not find.
 --}}
 
 @php
@@ -205,7 +211,7 @@
                                     'locale'     => $view->locale,
                                     'anchor_key' => $group->key,
                                 ]) }}"
-                           class="mc-btn mc-btn-ghost mc-btn-sm"
+                           class="mc-btn mc-btn-secondary mc-btn-sm"
                            data-menu-panel
                            data-menu-panel-title="{{ trans('menu::messages.action.add_entry_here') }}"
                            data-menu-panel-subtitle="{{ $group->effectiveLabel ?? $group->key }}">
@@ -385,43 +391,9 @@
                         </ul>
                     @endif
 
-                    {{-- No entries, no order to save. The bar used to render for
-                         an empty section too, and its button could only ever
-                         fail: with no rows there is no `ordered_keys[]` to post,
-                         so the request refused it as "the ordered keys field is
-                         required" — a validation message about a field the admin
-                         never saw, for an action that was never possible. The
-                         honest fix is not to offer the button.
-
-                         The two note strings live on the element rather than in
-                         the script, so the wording stays translatable and the
-                         script stays free of copy. --}}
-                    @if (!empty($node['items']))
-                        <div class="mn-order-bar"
-                             data-menu-order-bar
-                             data-menu-note-clean="{{ trans('menu::messages.tree.order_hint') }}"
-                             data-menu-note-dirty="{{ trans('menu::messages.tree.order_unsaved') }}">
-                            <span class="mn-order-bar-note" data-menu-order-note>
-                                {{ trans('menu::messages.tree.order_hint') }}
-                            </span>
-                            <button type="submit" name="save_order" value="1" class="mc-btn mc-btn-secondary mc-btn-sm">
-                                {{ trans('menu::messages.action.save_order') }}
-                            </button>
-                        </div>
-                    @endif
                 </form>
             </section>
         @endforeach
     </div>
 
-    <div class="mn-groups-order-bar"
-         data-menu-order-bar
-         data-menu-order-scope="groups"
-         data-menu-note-clean="{{ trans('menu::messages.tree.group_order_hint') }}"
-         data-menu-note-dirty="{{ trans('menu::messages.tree.order_unsaved') }}">
-        <span class="mn-order-bar-note" data-menu-order-note>{{ trans('menu::messages.tree.group_order_hint') }}</span>
-        <button type="submit" form="mn-group-order" name="save_order" value="1" class="mc-btn mc-btn-secondary mc-btn-sm">
-            {{ trans('menu::messages.action.save_group_order') }}
-        </button>
-    </div>
 @endif

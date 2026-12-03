@@ -801,7 +801,9 @@ Components come from `docs/ui-refactor/UI.md`; nothing new is invented.
 **~~Mandatory copy above the tree~~ — REMOVED 2026-12-03 at the owner's request.** The banner
 (`doctrine.title` + `doctrine.presentation_not_auth`, on the tree page and the full-page edit form)
 is gone, keys included. The fact it carried now sits where the decision is made, as the help line
-under the edit form's visibility choice (`form.hidden_help`):
+under the edit form's visibility choice (`form.hidden_scope_help` — a NEW key, not `form.hidden_help`
+reworded: a plugin upgrade merges translation clones and never rewrites a key that already
+exists, so a reworded key would keep saying "see the note above" on every upgraded install):
 
 > Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.
 
@@ -883,7 +885,7 @@ return array (
   'action.recheck'                    => 'Re-check menu integrity',
   'action.mark_resolved'              => 'Mark resolved',
   'form.hidden'                       => 'Hidden from the menu',
-  'form.hidden_help'                  => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
+  'form.hidden_scope_help'                  => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
   'form.label'                        => 'Label (:locale)',            // RETIRED — see DELTA at the top
   'form.label_help'                   => 'Leave blank to keep the built-in wording for that language.',   // RETIRED — see DELTA
   'form.icon'                         => 'Icon',

@@ -114,9 +114,7 @@ return array (
     'tree.highlights_on_label'       => 'Highlights on:',
     'tree.highlights_none'           => 'no paths',
     'tree.active_readonly'           => 'Built-in entries highlight on paths the application controls.',
-    'tree.order_hint'                => 'Use the arrows or drag an entry, then save.',
-    'tree.order_unsaved'             => 'You have moved entries here and not saved yet.',
-    'tree.group_order_hint'          => 'Use the arrows or drag a section, then save.',
+    'savebar.unsaved'                => 'You have changed the order. Save it to apply it to the menu.',
 
     // ── Actions ──────────────────────────────────────────────────────────────
     'action.edit'                    => 'Edit',
@@ -127,7 +125,7 @@ return array (
     'action.reset'                   => 'Reset to default',
     'action.delete'                  => 'Delete',
     'action.save_order'              => 'Save order',
-    'action.save_group_order'        => 'Save section order',
+    'action.discard_order'           => 'Discard changes',
     'action.move_up'                 => 'Move up',
     'action.move_down'               => 'Move down',
     'action.new_item'                => 'New entry',
@@ -175,7 +173,7 @@ return array (
     'form.section_highlighting'      => 'Highlighting',
 
     'form.hidden'                    => 'Hide from the menu',
-    'form.hidden_help'               => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
+    'form.hidden_scope_help'         => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
     'form.hidden_locked'             => 'An add-on removed this entry from the menu. It cannot be put back from here, and the platform does not record which add-on did it. Your own setting is kept and takes effect again if the add-on stops removing it.',
 
     // ONE box on show, and it means every language. `form.label`,

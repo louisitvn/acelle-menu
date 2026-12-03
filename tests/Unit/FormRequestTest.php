@@ -15,6 +15,7 @@ use Acelle\Menu\Dto\CustomItemDraft;
 use Acelle\Menu\Models\MenuCustomItem;
 use Acelle\Menu\Nav\Placement;
 use Acelle\Menu\Models\MenuOverride;
+use Acelle\Menu\Requests\BatchOrderRequest;
 use Acelle\Menu\Requests\StoreCustomItemRequest;
 use Acelle\Menu\Requests\UpdateNodeRequest;
 use Acelle\Menu\Support\LabelMap;
@@ -476,4 +477,41 @@ it('refuses a prepended SECTION that names an anchor, because there is no siblin
     ]);
 
     expect($call)->toThrow(ValidationException::class);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BatchOrderRequest — the page's one Save order button
+// ─────────────────────────────────────────────────────────────────────────────
+
+it('turns the sections and each changed section into one OrderEdit each', function (): void {
+    $reader   = new \Acelle\Menu\Services\MenuCatalogReader();
+    $sections = array_reverse($reader->scopeKeys(\App\Services\Nav\NavSurface::from(REQUEST_SURFACE), null, 'en'));
+    $entries  = array_reverse($reader->scopeKeys(\App\Services\Nav\NavSurface::from(REQUEST_SURFACE), 'audience', 'en'));
+
+    $edits = resolveRequest(BatchOrderRequest::class, [
+        'sections' => $sections,
+        'entries'  => ['audience' => $entries],
+    ])->toDtos();
+
+    expect($edits)->toHaveCount(2)
+        ->and($edits[0]->groupKey)->toBeNull()
+        ->and($edits[0]->orderedKeys)->toBe($sections)
+        ->and($edits[1]->groupKey)->toBe('audience')
+        ->and($edits[1]->orderedKeys)->toBe($entries);
+});
+
+it('refuses the whole save when one section lists an entry of another', function (): void {
+    $reader  = new \Acelle\Menu\Services\MenuCatalogReader();
+    $entries = $reader->scopeKeys(\App\Services\Nav\NavSurface::from(REQUEST_SURFACE), 'audience', 'en');
+    $foreign = $reader->scopeKeys(\App\Services\Nav\NavSurface::from(REQUEST_SURFACE), 'campaigns', 'en')[0];
+
+    $resolve = fn () => resolveRequest(BatchOrderRequest::class, [
+        'entries' => ['audience' => [...$entries, $foreign]],
+    ]);
+
+    expect($resolve)->toThrow(ValidationException::class);
+});
+
+it('refuses a save that carries no order at all', function (): void {
+    expect(fn () => resolveRequest(BatchOrderRequest::class, []))->toThrow(ValidationException::class);
 });

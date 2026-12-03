@@ -14,6 +14,7 @@ use App\Services\Nav\Exceptions\UnknownNavIcon;
 use App\Services\Nav\NavIcons;
 use App\Services\Nav\NavSurface;
 use App\Services\Nav\NavTree;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The write side for edits to nodes that already exist.
@@ -152,6 +153,30 @@ final class OverrideWriter
         }
 
         return $written;
+    }
+
+    /**
+     * Rewrite several scopes at once — every order the admin changed on the page,
+     * saved by its one Save order button (BatchOrderRequest).
+     *
+     * ALL OR NOTHING. Each scope is reorder() above, inside one transaction: a
+     * scope that throws (InvalidEdit) rolls back the ones already written, so the
+     * menu never shows half of what the admin arranged.
+     *
+     * @param  list<OrderEdit> $edits
+     * @return int rows written, over every scope
+     */
+    public function reorderMany(array $edits, int $actorUserId): int
+    {
+        return DB::transaction(function () use ($edits, $actorUserId): int {
+            $written = 0;
+
+            foreach ($edits as $edit) {
+                $written += $this->reorder($edit, $actorUserId);
+            }
+
+            return $written;
+        });
     }
 
     /**

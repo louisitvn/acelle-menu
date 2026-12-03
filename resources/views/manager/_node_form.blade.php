@@ -123,7 +123,7 @@
                     </div>
                 </div>
             @else
-                <p class="mc-form-help">{{ trans('menu::messages.form.hidden_help') }}</p>
+                <p class="mc-form-help">{{ trans('menu::messages.form.hidden_scope_help') }}</p>
             @endif
         </div>
 

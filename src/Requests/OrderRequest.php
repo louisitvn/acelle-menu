@@ -6,7 +6,7 @@ namespace Acelle\Menu\Requests;
 
 use Acelle\Menu\Dto\OrderEdit;
 use Acelle\Menu\Rules\NavNodeKnown;
-use Acelle\Menu\Support\SurfaceNodes;
+use Acelle\Menu\Support\OrderScopeCheck;
 use App\Services\Nav\NavSurface;
 use Illuminate\Validation\Validator;
 
@@ -59,12 +59,6 @@ final class OrderRequest extends AdminRequest
 
             $surface  = $this->surfaceFromRoute();
             $submitted = $this->submittedKeys();
-
-            if (count(array_unique($submitted)) !== count($submitted)) {
-                $v->errors()->add('ordered_keys', trans('menu::messages.error.order_duplicate_key'));
-
-                return;
-            }
 
             $this->checkMembership($v, $surface, $submitted);
 
@@ -197,42 +191,15 @@ final class OrderRequest extends AdminRequest
      */
     private function checkMembership(Validator $v, NavSurface $surface, array $submitted): void
     {
-        $groupKey = $this->groupKey();
+        // The same check BatchOrderRequest runs for every scope it saves.
+        $errors = OrderScopeCheck::errors($surface, $this->groupKey(), $submitted);
 
-        if ($groupKey === null) {
-            foreach ($submitted as $key) {
-                if (SurfaceNodes::isGroup($surface, $key) !== true) {
-                    $v->errors()->add('ordered_keys', trans('menu::messages.error.order_not_a_group', [
-                        'key' => $key,
-                    ]));
-                }
-            }
-
-            return;
+        foreach ($errors['group'] as $message) {
+            $v->errors()->add('group_key', $message);
         }
 
-        // One tree, so one resolution. This used to fall back to the applied
-        // tree because a section this plugin CREATED was absent from the
-        // suspended-applier baseline; there is no second tree to fall back to
-        // any more, and no hidden section to miss either.
-        $canonicalGroup = SurfaceNodes::canonical($surface, $groupKey);
-
-        if ($canonicalGroup === null || SurfaceNodes::isGroup($surface, $groupKey) !== true) {
-            $v->errors()->add('group_key', trans('menu::messages.error.anchor_not_a_group', [
-                'key' => $groupKey,
-            ]));
-
-            return;
-        }
-
-        foreach ($submitted as $key) {
-            if (SurfaceNodes::isGroup($surface, $key) !== false
-                || SurfaceNodes::groupOf($surface, $key) !== $canonicalGroup) {
-                $v->errors()->add('ordered_keys', trans('menu::messages.error.order_wrong_group', [
-                    'key'   => $key,
-                    'group' => $groupKey,
-                ]));
-            }
+        foreach ($errors['keys'] as $message) {
+            $v->errors()->add('ordered_keys', $message);
         }
     }
 

@@ -11,14 +11,18 @@
  *
  *   · ↑ / ↓ are real <button type="submit"> controls that post
  *     move_up=<key> / move_down=<key> together with the current order, and the
- *     server performs the single-step move;
- *   · Save order is a real submit;
+ *     server performs the single-step move and saves it;
  *   · Edit / Item settings are real links to real pages.
  *
  * With this file present, ↑ / ↓ move the row in the DOM instead of round-
- * tripping, drag-and-drop is layered on for pointer users, and the order is
- * still saved by ONE explicit Save order POST. Nothing here posts on drop:
- * a half-applied ordering must not be reachable.
+ * tripping, drag-and-drop is layered on for pointer users, and the page's ONE
+ * Save order bar appears as soon as any order differs from what was rendered.
+ * Save posts every CHANGED scope — the sections, or one section's entries — in
+ * one request, all or nothing (plugin.acelle.menu.order.batch). Only changed
+ * ones: the server stores a position for every key it is sent, so an unchanged
+ * section sent along would be pinned to today's order. Discard puts the rows
+ * back, in the page. Nothing here posts on drop: a half-applied ordering must
+ * not be reachable.
  *
  * KEYBOARD FIRST. The ↑ / ↓ buttons are the primary control, focusable and
  * operable by Enter or Space, and focus follows the row it moved. The drag
@@ -26,9 +30,10 @@
  * script marks the tree ready — a drag affordance that cannot drag is worse
  * than none.
  *
- * ORDER IS READ FROM THE DOM, NEVER FROM A PARALLEL LIST. Each node carries its
- * own `<input type="hidden" name="ordered_keys[]">` INSIDE it, so moving the
- * node moves its slot in the payload. There is no second array to drift.
+ * ORDER IS READ FROM THE DOM, NEVER FROM A PARALLEL LIST. The save reads each
+ * container's [data-menu-node] children in document order at the moment Save is
+ * pressed; the only other list is the order as first rendered, kept to know
+ * what changed and to Discard back to it.
  *
  * Public surface (mirrors ChannelPriorityLadder.js):
  *   window.McMenuManager.mount(root)       the tree page
@@ -52,63 +57,126 @@
         return node.parentNode;
     }
 
-    function keysOf(container) {
-        return nodesIn(container).map(function (n) { return n.getAttribute('data-menu-key'); }).join('\u0000');
+    /** @returns {string[]} the container's node keys, in document order */
+    function keyList(container) {
+        return nodesIn(container).map(function (n) { return n.getAttribute('data-menu-key'); });
     }
 
     /**
-     * The order bar that owns a container.
+     * Every ordered container on the page: the tree, whose direct nodes are the
+     * sections, and each section's entry list.
      *
-     * Items: the bar lives inside the same <form> as the row list.
-     * Groups: the bar is the out-of-line `.mn-groups-order-bar`, a sibling of
-     *         the tree — there is no shared ancestor <form> to walk up to,
-     *         which is exactly why the two cases are looked up differently
-     *         rather than through one clever selector that would silently pick
-     *         the wrong bar.
+     * @returns {HTMLElement[]}
      */
-    function orderBarFor(container, root) {
-        var form = container.closest('form[data-menu-item-order]');
+    function containersOf(root) {
+        return [root.querySelector('[data-menu-tree]')].concat(
+            Array.prototype.slice.call(root.querySelectorAll('[data-menu-rows]'))
+        );
+    }
 
-        if (form) {
-            return form.querySelector('[data-menu-order-bar]');
-        }
-
-        return root.querySelector('[data-menu-order-scope="groups"]');
+    /** The key of the section whose entries a [data-menu-rows] container holds. */
+    function sectionKeyOf(container) {
+        return container.closest('[data-menu-node][data-menu-is-group="1"]').getAttribute('data-menu-key');
     }
 
     /* ===================================================================== */
     /*  Dirty tracking — one explicit save, and a visible reason to press it  */
     /* ===================================================================== */
 
-    /** @type {WeakMap<Element, string>} container → key order as first rendered */
+    /** @type {WeakMap<Element, string[]>} container → key order as first rendered */
     var pristine = new WeakMap();
 
     function markPristine(container) {
-        pristine.set(container, keysOf(container));
+        pristine.set(container, keyList(container));
     }
 
-    function refreshDirty(container, root) {
-        var bar = orderBarFor(container, root);
-
-        if (!bar) {
-            return;
-        }
-
-        var note = bar.querySelector('[data-menu-order-note]');
-        var dirty = pristine.get(container) !== keysOf(container);
-
-        bar.setAttribute('data-menu-dirty', dirty ? '1' : '0');
-
-        if (note) {
-            note.textContent = bar.getAttribute(dirty ? 'data-menu-note-dirty' : 'data-menu-note-clean') || note.textContent;
-        }
+    function isDirty(container) {
+        return pristine.get(container).join('\u0000') !== keyList(container).join('\u0000');
     }
 
     function anythingDirty(root) {
-        return Array.prototype.some.call(
-            root.querySelectorAll('[data-menu-order-bar]'),
-            function (bar) { return bar.getAttribute('data-menu-dirty') === '1'; }
-        );
+        return containersOf(root).some(isDirty);
+    }
+
+    /** Show the Save order bar while any order differs from the rendered one. */
+    function refreshSaveBar(root) {
+        root.querySelector('[data-menu-save-bar]').classList.toggle('is-visible', anythingDirty(root));
+    }
+
+    /* ===================================================================== */
+    /*  Save and discard                                                     */
+    /* ===================================================================== */
+
+    function hiddenInput(form, name, value) {
+        var input = document.createElement('input');
+
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    /**
+     * Post every CHANGED scope in one request. See BatchOrderRequest for the
+     * shape, and for why an unchanged scope must not be sent.
+     */
+    function save(root, button) {
+        var bar = root.querySelector('[data-menu-save-bar]');
+        var form = document.createElement('form');
+
+        form.method = 'POST';
+        form.action = bar.getAttribute('data-menu-save-url');
+        form.style.display = 'none';
+
+        hiddenInput(form, '_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+        hiddenInput(form, 'locale', bar.getAttribute('data-menu-locale'));
+
+        containersOf(root).forEach(function (container) {
+            if (!isDirty(container)) {
+                return;
+            }
+
+            var name = container.hasAttribute('data-menu-tree')
+                ? 'sections[]'
+                : 'entries[' + sectionKeyOf(container) + '][]';
+
+            keyList(container).forEach(function (key) { hiddenInput(form, name, key); });
+        });
+
+        // The save navigates away; the unsaved-changes guard must not stop it.
+        root.dataset.menuSaving = '1';
+
+        // A roundtrip, so the button shows it at once: disabled, spinning. The
+        // Discard beside it goes too — discarding mid-save would change nothing
+        // the request already carries.
+        button.disabled = true;
+        button.classList.add('is-loading');
+        bar.querySelector('[data-menu-discard]').disabled = true;
+
+        document.body.appendChild(form);
+        form.submit();
+    }
+
+    /** Put every moved row back where the page rendered it. No request. */
+    function discard(root) {
+        containersOf(root).forEach(function (container) {
+            if (!isDirty(container)) {
+                return;
+            }
+
+            var byKey = {};
+
+            nodesIn(container).forEach(function (n) { byKey[n.getAttribute('data-menu-key')] = n; });
+
+            // Appending in the rendered order rebuilds it: each append moves the
+            // node to the end. Keys never change in the page, so every one is
+            // there — an undefined here is a bug, and appendChild says so.
+            pristine.get(container).forEach(function (key) { container.appendChild(byKey[key]); });
+
+            refreshBoundaries(container);
+        });
+
+        refreshSaveBar(root);
     }
 
     /* ===================================================================== */
@@ -354,7 +422,7 @@
             flash(dragging, null);
 
             refreshBoundaries(container);
-            refreshDirty(container, root);
+            refreshSaveBar(root);
         });
 
         root.addEventListener('dragend', function () {
@@ -391,16 +459,36 @@
         // lands, so a script that failed to load leaves no dead affordance.
         tree.setAttribute('data-menu-dnd-ready', '1');
 
-        // Every ordered container: each group's row list, plus the tree itself
-        // (whose direct [data-menu-node] children are the group cards).
-        var containers = [tree].concat(
-            Array.prototype.slice.call(root.querySelectorAll('[data-menu-rows]'))
-        );
-
-        containers.forEach(function (container) {
+        containersOf(root).forEach(function (container) {
             markPristine(container);
             refreshBoundaries(container);
-            refreshDirty(container, root);
+        });
+
+        refreshSaveBar(root);
+
+        // ── Save order / Discard changes ──────────────────────────────────
+        root.addEventListener('click', function (e) {
+            var saveButton = e.target.closest('[data-menu-save]');
+
+            if (saveButton) {
+                save(root, saveButton);
+
+                return;
+            }
+
+            if (e.target.closest('[data-menu-discard]')) {
+                discard(root);
+            }
+        });
+
+        // Back/forward can restore the page as Save left it: mid-save, buttons
+        // disabled. Nothing is in flight then. (The platform's own pageshow
+        // handler clears .is-loading; this clears what is ours.)
+        window.addEventListener('pageshow', function () {
+            root.dataset.menuSaving = '0';
+            root.querySelectorAll('[data-menu-save], [data-menu-discard]').forEach(function (b) {
+                b.disabled = false;
+            });
         });
 
         // ── Keyboard / click nudging ──────────────────────────────────────
@@ -427,7 +515,7 @@
             if (nudge(node, button.getAttribute('data-menu-move'))) {
                 flash(node, arrivesFrom(button.getAttribute('data-menu-move')));
                 refreshBoundaries(container);
-                refreshDirty(container, root);
+                refreshSaveBar(root);
 
                 // Focus follows the row. Re-querying rather than reusing the
                 // captured reference because refreshBoundaries() may have just
@@ -452,9 +540,12 @@
         // ── The unsaved-order guard ───────────────────────────────────────
         // Reordering is DOM-local until Save order is pressed; leaving the page
         // would throw it away with no trace. One explicit save deserves one
-        // explicit warning.
+        // explicit warning — and it fires for EVERY other way off the page,
+        // another form's submit included. (A submit listener used to clear
+        // every scope's dirty state on any submit in the page, so saving one
+        // section's order silently dropped the moves made in another.)
         window.addEventListener('beforeunload', function (e) {
-            if (!anythingDirty(root)) {
+            if (root.dataset.menuSaving === '1' || !anythingDirty(root)) {
                 return undefined;
             }
 
@@ -462,22 +553,6 @@
             e.returnValue = '';   // the only wording modern browsers honour
 
             return '';
-        });
-
-        // Submitting an order form IS the save, so the guard must not fire for
-        // it. Clearing the baseline on submit rather than on response, because
-        // the page navigates away and never gets a response to listen for.
-        root.addEventListener('submit', function (e) {
-            var form = e.target;
-
-            if (!(form instanceof HTMLFormElement)) {
-                return;
-            }
-
-            containers.forEach(function (container) { markPristine(container); });
-            root.querySelectorAll('[data-menu-order-bar]').forEach(function (bar) {
-                bar.setAttribute('data-menu-dirty', '0');
-            });
         });
     }
 

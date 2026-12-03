@@ -88,9 +88,7 @@ return array (
     'tree.highlights_on_label'       => 'Highlights on:',
     'tree.highlights_none'           => 'no paths',
     'tree.active_readonly'           => 'Built-in entries highlight on paths the application controls.',
-    'tree.order_hint'                => 'Use the arrows or drag an entry, then save.',
-    'tree.order_unsaved'             => 'You have moved entries here and not saved yet.',
-    'tree.group_order_hint'          => 'Use the arrows or drag a section, then save.',
+    'savebar.unsaved'                => 'You have changed the order. Save it to apply it to the menu.',
 
     // ── Actions ──────────────────────────────────────────────────────────────
     'action.add_entry'          => 'Add entry',
@@ -103,7 +101,7 @@ return array (
     'action.reset'                   => 'Reset to default',
     'action.delete'                  => 'Delete',
     'action.save_order'              => 'Save order',
-    'action.save_group_order'        => 'Save section order',
+    'action.discard_order'           => 'Discard changes',
     'action.move_up'                 => 'Move up',
     'action.move_down'               => 'Move down',
     'action.new_item'                => 'New entry',
@@ -153,7 +151,7 @@ return array (
     'form.visibility_inherit'        => 'Use the default — show it unless something hides it',
     'form.visibility_hidden'         => 'Hide from the menu',
     'form.visibility_shown'          => 'Always show, even if an add-on hides it',
-    'form.hidden_help'               => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
+    'form.hidden_scope_help'         => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
     'form.hidden_by_other'           => 'This entry is hidden by :who. Choose "Always show" above to override that — your choice is applied last and wins.',
 
     // ── Wording ──────────────────────────────────────────────────────────────
@@ -271,6 +269,7 @@ return array (
 
     // Ordering
     'error.order_duplicate_key'      => 'One entry was listed twice in the new order.',
+    'error.order_nothing_to_save'    => 'There was no change of order to save.',
     'error.order_not_a_group'        => '":key" is not a section, so it has no place in the order of sections.',
     'error.order_wrong_group'        => '":key" does not belong to the section ":group".',
     'error.move_ambiguous'           => 'Move up and move down were both requested at once.',

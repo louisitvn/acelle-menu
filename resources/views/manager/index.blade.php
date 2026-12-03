@@ -52,7 +52,7 @@
  |  · Hiding is presentation; the route policy is the access control. The page
  |    carries no banner saying so (removed 2026-12-03, at the owner's request);
  |    the sentence sits where the decision is made — the help line under the
- |    edit form's visibility choice (`form.hidden_help`).
+ |    edit form's visibility choice (`form.hidden_scope_help`).
  |  · There is NO control anywhere on this page that clears a visibility
  |    predicate. NavTree::set() refuses `visible` and `gate_key` by design and
  |    this UI does not try to work around it.
@@ -83,8 +83,12 @@
  |    · ↑ / ↓ are real submit buttons that post move_up/move_down + the order;
  |    · Edit / Item settings are real links to full pages, upgraded to the
  |      side panel by JS;
- |    · Save order is one explicit POST per scope — no per-drag AJAX, so a
- |      half-applied ordering is not reachable.
+ |    · Order changes are saved by ONE explicit Save order bar, which appears
+ |      at the foot of the window as soon as anything differs from what was
+ |      rendered, and posts every changed scope — only those — in one request,
+ |      all or nothing. No per-drag AJAX, so a half-applied ordering is not
+ |      reachable. Without JS there is nothing to save: each arrow already
+ |      saved its one move.
  |  Drag-and-drop is the pointer sugar layered on top, and its handle is not
  |  even rendered until the script marks the tree ready.
  |
@@ -249,6 +253,32 @@
 
     <div style="margin-top:var(--space-6);">
         @include('menu::manager._attention', ['view' => $view])
+    </div>
+
+    {{-- ── The ONE save for every order change ───────────────────────────────
+         Hidden until the page script sees an order that differs from the one
+         rendered, then stuck to the foot of the window so it is in view
+         wherever the admin moved something. Save posts every changed scope in
+         one request (menu-manager.js builds it); Discard puts the rows back
+         where they were, in the page — no request, so no spinner.
+         Never shown without JS: there is nothing to save then. --}}
+    <div class="mn-save-bar"
+         data-menu-save-bar
+         data-menu-save-url="{{ route('plugin.acelle.menu.order.batch', ['surface' => $view->surface->value]) }}"
+         data-menu-locale="{{ $view->locale }}"
+         role="region"
+         aria-live="polite"
+         aria-label="{{ trans('menu::messages.action.save_order') }}">
+        <span class="mn-save-bar-note">
+            @include('refactor.components.icons.mc-icon', ['icon' => 'info', 'size' => 16])
+            {{ trans('menu::messages.savebar.unsaved') }}
+        </span>
+        <button type="button" class="mc-btn mc-btn-secondary mc-btn-sm" data-menu-discard>
+            {{ trans('menu::messages.action.discard_order') }}
+        </button>
+        <button type="button" class="mc-btn mc-btn-primary mc-btn-sm" data-menu-save>
+            {{ trans('menu::messages.action.save_order') }}
+        </button>
     </div>
 </div>
 @endsection
