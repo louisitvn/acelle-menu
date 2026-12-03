@@ -120,7 +120,11 @@ class ServiceProvider extends Base
         // resolves via Hook::perform('icon_url_<plugin_name>'); the route is
         // declared in routes.php and serves storage/app/plugins/acelle/menu/icon.svg
         // directly. Replace icon.svg in the plugin root with your own to brand it.
-        Hook::set('icon_url_acelle/menu', fn () => route('plugin.acelle.menu.icon'));
+        //
+        // ?v= is the file's modification time: the route answers with a
+        // one-year cache, so without it a redrawn icon would stay the old one in
+        // every admin's browser. One stat(), on the Plugins page only.
+        Hook::set('icon_url_acelle/menu', fn () => route('plugin.acelle.menu.icon') . '?v=' . filemtime(__DIR__ . '/../icon.svg'));
 
         // Rollback plugin migrations when the plugin is deleted
         Hook::on('delete_plugin_acelle/menu', function () {
