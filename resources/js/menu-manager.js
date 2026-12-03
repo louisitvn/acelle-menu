@@ -320,9 +320,69 @@
     /*  Drag and drop — pointer sugar over the same DOM move                 */
     /* ===================================================================== */
 
+    /**
+     * The node in the dragged node's OWN list that the pointer is over, or null
+     * when there is none — a drop is then refused.
+     *
+     * The pointer is usually over something NESTED in the target, not the target
+     * itself: dragging a section across another section's body puts it over one
+     * of that section's entries. So the walk goes outward from the innermost node
+     * to the one that sits in the dragged node's list. (Taking the innermost node
+     * as the target — what this did before — refused every section drop except
+     * one aimed exactly at a header band.)
+     *
+     * A drop only ever lands in the SAME list. Dragging an entry into a different
+     * section is deliberately not a gesture here: that is a `move`, stored in a
+     * different column, with its own explicit "Move to section" field. Silently
+     * turning a drag into a move would make two stored states look like one.
+     *
+     * @returns {HTMLElement|null}
+     */
+    function dropTargetFor(target, dragging) {
+        var scope = scopeOf(dragging);
+        var node = target instanceof Element ? target.closest('[data-menu-node]') : null;
+
+        while (node && scopeOf(node) !== scope) {
+            node = node.parentElement ? node.parentElement.closest('[data-menu-node]') : null;
+        }
+
+        return node === dragging ? null : node;
+    }
+
+    /** Drop before `over`, or after it — by which half of it the pointer is in. */
+    function dropsBefore(over, clientY) {
+        var box = over.getBoundingClientRect();
+
+        return (clientY - box.top) < (box.height / 2);
+    }
+
     function bindDragAndDrop(root) {
         /** @type {HTMLElement|null} */
         var dragging = null;
+
+        /** @type {HTMLElement|null} the node carrying the drop-target line now */
+        var marked = null;
+
+        function unmark() {
+            if (marked) {
+                marked.classList.remove('is-drop-target', 'is-drop-target-before');
+                marked = null;
+            }
+        }
+
+        // ONE marked node at a time, changed only when the target changes. The
+        // marking used to be cleared on every `dragleave`, and the pointer
+        // crossing from a row into its own label or badge fires one — so the
+        // line flickered out under the pointer and read as "cannot drop here".
+        function mark(node, before) {
+            if (marked !== node) {
+                unmark();
+                marked = node;
+            }
+
+            node.classList.toggle('is-drop-target-before', before);
+            node.classList.toggle('is-drop-target', !before);
+        }
 
         // Only the handle starts a drag: making whole rows draggable steals
         // text selection and click-to-focus from every control inside them.
@@ -361,42 +421,25 @@
             e.dataTransfer.setData('text/plain', node.getAttribute('data-menu-key'));
         });
 
-        root.addEventListener('dragover', function (e) {
+        // Listened on the document, so the line also goes when the pointer
+        // leaves the tree — over the sidebar, nothing would be dropped.
+        document.addEventListener('dragover', function (e) {
             if (!dragging) {
                 return;
             }
 
-            var over = e.target.closest('[data-menu-node]');
+            var over = root.contains(e.target) ? dropTargetFor(e.target, dragging) : null;
 
-            if (!over || over === dragging) {
-                return;
-            }
+            if (!over) {
+                unmark();
 
-            // A drop is only accepted inside the SAME container. Dragging an
-            // item into a different group is deliberately not a gesture here:
-            // that is a `move`, it is stored in a different column, and it has
-            // its own explicit "Move to group" field. Silently turning a drag
-            // into a move would make two different stored states look like one.
-            if (scopeOf(over) !== scopeOf(dragging)) {
-                return;
+                return;   // no preventDefault: the browser shows "no drop"
             }
 
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
 
-            var box = over.getBoundingClientRect();
-            var before = (e.clientY - box.top) < (box.height / 2);
-
-            over.classList.toggle('is-drop-target-before', before);
-            over.classList.toggle('is-drop-target', !before);
-        });
-
-        root.addEventListener('dragleave', function (e) {
-            var over = e.target.closest('[data-menu-node]');
-
-            if (over) {
-                over.classList.remove('is-drop-target', 'is-drop-target-before');
-            }
+            mark(over, dropsBefore(over, e.clientY));
         });
 
         root.addEventListener('drop', function (e) {
@@ -404,21 +447,19 @@
                 return;
             }
 
-            var over = e.target.closest('[data-menu-node]');
+            var over = dropTargetFor(e.target, dragging);
 
-            if (!over || over === dragging || scopeOf(over) !== scopeOf(dragging)) {
+            if (!over) {
                 return;
             }
 
             e.preventDefault();
 
             var container = scopeOf(over);
-            var box = over.getBoundingClientRect();
-            var before = (e.clientY - box.top) < (box.height / 2);
 
-            container.insertBefore(dragging, before ? over : over.nextSibling);
+            container.insertBefore(dragging, dropsBefore(over, e.clientY) ? over : over.nextSibling);
 
-            over.classList.remove('is-drop-target', 'is-drop-target-before');
+            unmark();
             flash(dragging, null);
 
             refreshBoundaries(container);
@@ -432,9 +473,7 @@
                 dragging = null;
             }
 
-            root.querySelectorAll('.is-drop-target, .is-drop-target-before').forEach(function (n) {
-                n.classList.remove('is-drop-target', 'is-drop-target-before');
-            });
+            unmark();
         });
     }
 
