@@ -64,8 +64,6 @@ return array (
     'page.create_group_subtitle'     => 'Add a new section to this menu.',
 
     // ── The doctrine, on screen ──────────────────────────────────────────────
-    'doctrine.title'                 => 'Hiding is about appearance, not access',
-    'doctrine.presentation_not_auth' => 'Hiding a menu item changes what people see, not what they may do. The page stays reachable by its URL, and permissions are unchanged. To take access away, change the plan or the permission.',
     'doctrine.hidden_by_addons'      => 'Some entries on this menu are hidden by an add-on: :who. Each one is marked below, and you can override it — open the entry and choose "Always show".',
     'doctrine.custom_always_visible_title' => 'An entry you add is always shown',
     'doctrine.custom_always_visible' => 'Entries you create here carry no condition: everyone who sees this menu sees them. Whether they may open the page it points at is decided by permissions, exactly as before.',
@@ -155,7 +153,7 @@ return array (
     'form.visibility_inherit'        => 'Use the default — show it unless something hides it',
     'form.visibility_hidden'         => 'Hide from the menu',
     'form.visibility_shown'          => 'Always show, even if an add-on hides it',
-    'form.hidden_help'               => 'Appearance only — see the note above. The page stays reachable by its address.',
+    'form.hidden_help'               => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
     'form.hidden_by_other'           => 'This entry is hidden by :who. Choose "Always show" above to override that — your choice is applied last and wins.',
 
     // ── Wording ──────────────────────────────────────────────────────────────

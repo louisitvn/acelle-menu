@@ -93,13 +93,22 @@
     border-style: dashed;
 }
 
+/* The section band is a step darker than the entries under it, so a section
+   reads as a heading at a glance. Mixed from tokens rather than picked from the
+   palette: 6% of the text colour over the card is #F1F1F1 on white — darker than
+   a hovered row (--color-hover-bg) so the two never look alike — and a step
+   LIGHTER than the card in the dark theme, where the text colour is light. */
+.mn-group {
+    --mn-group-head-bg: color-mix(in srgb, var(--color-text) 6%, var(--color-card-bg));
+}
+
 .mn-group-head {
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5);
     border-bottom: var(--space-px) solid var(--color-border);
-    background: var(--color-bg-subtle);
+    background: var(--mn-group-head-bg);
 }
 
 .mn-group-head-text {
@@ -202,6 +211,23 @@
     align-items: center;
     gap: var(--space-1) var(--space-3);
 }
+
+/* Tinted badges — the source badge (built in / yours / a plugin) and the
+   visibility badge. The platform's mc-badge-* colours keep a neutral grey
+   background by design, which left these rows a wall of grey; these take a
+   coloured background the way the platform tints its channel chips
+   (.mc-msg-channel-chip, /ui): 18% of a soft tone, text in the matching deep
+   ink. Same tokens, so the dark theme's tones and inks follow. */
+.mc-badge.mn-badge-tint {
+    background: color-mix(in srgb, var(--mn-tone) 18%, transparent);
+    color: var(--mn-ink);
+    font-weight: var(--weight-medium);
+}
+
+.mn-tone-green  { --mn-tone: var(--msg-ch-sms);   --mn-ink: var(--msg-ch-sms-ink); }
+.mn-tone-orange { --mn-tone: var(--msg-ch-wa);    --mn-ink: var(--msg-ch-wa-ink); }
+.mn-tone-teal   { --mn-tone: var(--msg-ch-multi); --mn-ink: var(--msg-ch-multi-ink); }
+.mn-tone-purple { --mn-tone: var(--msg-ch-tg);    --mn-ink: var(--msg-ch-tg-ink); }
 
 /* A visibility condition can be a whole clause ("Visible when the plan allows
    sender verification and …"), so this badge wraps instead of pushing the row
@@ -329,14 +355,16 @@
     to   { opacity: 1; transform: none; }
 }
 
+/* The glow is a real tint of the brand colour. --color-teal-light is not: it
+   is a neutral grey (#F0F0F0) today, which would vanish on the section band. */
 @keyframes mn-moved-glow {
-    from { background: var(--color-teal-light); }
+    from { background: color-mix(in srgb, var(--color-teal) 16%, var(--color-card-bg)); }
     to   { background: transparent; }
 }
 
 @keyframes mn-moved-glow-head {
-    from { background: var(--color-teal-light); }
-    to   { background: var(--color-bg-subtle); }
+    from { background: color-mix(in srgb, var(--color-teal) 16%, var(--color-card-bg)); }
+    to   { background: var(--mn-group-head-bg); }
 }
 
 [data-menu-moved-from="below"] { --mn-moved-offset: var(--space-3); }

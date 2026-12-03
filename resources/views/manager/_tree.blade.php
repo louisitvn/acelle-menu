@@ -300,7 +300,7 @@
                                                  of what the customer sees. The muted chip
                                                  _badges prints says why instead. --}}
                                             @if ($item->gateSentence !== null && !$item->inHiddenSection)
-                                                <span class="mc-badge mc-badge-default mc-badge-sm mn-gate-badge"
+                                                <span class="mc-badge mc-badge-sm mn-badge-tint mn-tone-green mn-gate-badge"
                                                       title="{{ $item->gateSentence }}">
                                                     @include('refactor.components.icons.mc-icon', ['icon' => 'eye', 'size' => 12])
                                                     {{ rtrim($item->gateSentence, '.') }}

@@ -45,18 +45,6 @@
      data-menu-confirm-ok="{{ trans('menu::messages.confirm.ok') }}"
      data-menu-confirm-cancel="{{ trans('menu::messages.confirm.cancel') }}">
 
-    {{-- Same doctrine line as the tree page. It is repeated rather than linked
-         because this is the screen where the Hidden switch actually is. --}}
-    <div class="mc-alert mc-alert-info" style="margin-bottom:var(--space-5);">
-        <div class="mc-alert-icon">
-            @include('refactor.components.icons.mc-icon', ['icon' => 'info', 'size' => 18])
-        </div>
-        <div class="mc-alert-content">
-            <div class="mc-alert-title">{{ trans('menu::messages.doctrine.title') }}</div>
-            <div class="mc-alert-text">{{ trans('menu::messages.doctrine.presentation_not_auth') }}</div>
-        </div>
-    </div>
-
     <div class="mc-card" style="max-width:44rem;">
         @include('menu::manager._node_form')
     </div>

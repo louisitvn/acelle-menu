@@ -798,11 +798,12 @@ Components come from `docs/ui-refactor/UI.md`; nothing new is invented.
 | `manager/custom/_form.blade.php` | Create/edit a custom item or group: `mc-radio-cards` for item-vs-group, slug, per-locale labels *(SUPERSEDED — see DELTA: same shared box + `mc-explainer` disclosure as the node form, except the shared box is **required** — a node the admin invents has no built-in wording behind it)*, icon select, placement `mc-form-select` + anchor `mc-form-select`, URL kind `mc-radio-cards` + value, target `mc-toggle`, active patterns `mc-tag-input`, enabled `mc-toggle`. | as above + `mc-radio-card` |
 | `partials/admin_sidebar_group.blade.php` | The `admin.sidebar.groups` HTML fragment: one `mc-nav-group` "Menus" with items Menus (`menu` icon) and Menu faults (`warning` icon) carrying an `mc-badge mc-badge-red` with `NavFaults::openOperatorActionableCount()` when non-zero. Copy the structure of `acelle/messenger`'s partial exactly. | `mc-nav-group`, `mc-nav-item`, `mc-badge` |
 
-**Mandatory copy, verbatim, in `manager/index.blade.php` as an `mc-alert mc-alert-info` above the
-tree** (lang key `menu::messages.doctrine.presentation_not_auth`):
+**~~Mandatory copy above the tree~~ — REMOVED 2026-12-03 at the owner's request.** The banner
+(`doctrine.title` + `doctrine.presentation_not_auth`, on the tree page and the full-page edit form)
+is gone, keys included. The fact it carried now sits where the decision is made, as the help line
+under the edit form's visibility choice (`form.hidden_help`):
 
-> Hiding a menu item changes what people see, not what they may do. The page stays reachable by its
-> URL, and permissions are unchanged. To take access away, change the plan or the permission.
+> Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.
 
 Rule compliance: `_tree.blade.php` and `_attention.blade.php` contain **no `<script>` tag**; all JS
 is in `index.blade.php`'s `@section('scripts')` using event delegation from a single root
@@ -857,7 +858,6 @@ indirect"):
 return array (
   'page.title'                        => 'Menu Manager',
   'page.subtitle'                     => 'Reorder, rename, hide and extend the menus.',
-  'doctrine.presentation_not_auth'    => 'Hiding a menu item changes what people see, not what they may do. The page stays reachable by its URL, and permissions are unchanged. To take access away, change the plan or the permission.',
   'surface.tab'                       => 'Menu',
   'tree.empty'                        => 'This menu declares nothing yet.',
   'tree.group'                        => 'Group',
@@ -883,7 +883,7 @@ return array (
   'action.recheck'                    => 'Re-check menu integrity',
   'action.mark_resolved'              => 'Mark resolved',
   'form.hidden'                       => 'Hidden from the menu',
-  'form.hidden_help'                  => 'Presentation only — see the note above.',
+  'form.hidden_help'                  => 'Hiding changes the menu only. The page stays reachable by its address, and permissions are unchanged.',
   'form.label'                        => 'Label (:locale)',            // RETIRED — see DELTA at the top
   'form.label_help'                   => 'Leave blank to keep the built-in wording for that language.',   // RETIRED — see DELTA
   'form.icon'                         => 'Icon',

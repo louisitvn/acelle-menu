@@ -49,8 +49,10 @@
  | WHAT THIS PAGE PROMISES, AND WHAT IT REFUSES TO PRETEND
  |-----------------------------------------------------------------------------
  |
- |  · The doctrine sentence is rendered as a full alert above the tree, never a
- |    tooltip. Hiding is presentation; the route policy is the access control.
+ |  · Hiding is presentation; the route policy is the access control. The page
+ |    carries no banner saying so (removed 2026-12-03, at the owner's request);
+ |    the sentence sits where the decision is made — the help line under the
+ |    edit form's visibility choice (`form.hidden_help`).
  |  · There is NO control anywhere on this page that clears a visibility
  |    predicate. NavTree::set() refuses `visible` and `gate_key` by design and
  |    this UI does not try to work around it.
@@ -177,23 +179,27 @@
      data-menu-confirm-cancel="{{ trans('menu::messages.confirm.cancel') }}">
 
     {{-- ── Surface tabs ─────────────────────────────────────────────────────
-         One tab per NavSurface::cases(). W1 has a single case, so the strip
-         renders one tab today and three more the day core adds them — with no
-         edit here. These are plain links (each surface is its own URL), so the
-         container deliberately omits `data-mc-tabs`: McTabs would otherwise
-         hijack the click and swap a pane that does not exist.
+         One tab per NavSurface::cases(), rendered only when there is more than
+         one to choose between: a strip holding a single tab is a label that
+         looks like a control. Core declares one surface today, so there is no
+         strip; the day it adds more, the tabs appear with no edit here. These
+         are plain links (each surface is its own URL), so the container
+         deliberately omits `data-mc-tabs`: McTabs would otherwise hijack the
+         click and swap a pane that does not exist.
     --}}
-    <div class="mc-tabs mn-surface-tabs" role="tablist">
-        @foreach (\App\Services\Nav\NavSurface::cases() as $surface)
-            <a class="mc-tab-btn {{ $surface === $view->surface ? 'active' : '' }}"
-               role="tab"
-               aria-selected="{{ $surface === $view->surface ? 'true' : 'false' }}"
-               href="{{ route('plugin.acelle.menu.surface', ['surface' => $surface->value, 'locale' => $view->locale]) }}">
-                @include('refactor.components.icons.mc-icon', ['icon' => 'menu', 'size' => 16])
-                {{ trans($surface->labelKey()) }}
-            </a>
-        @endforeach
-    </div>
+    @if (count(\App\Services\Nav\NavSurface::cases()) > 1)
+        <div class="mc-tabs mn-surface-tabs" role="tablist">
+            @foreach (\App\Services\Nav\NavSurface::cases() as $surface)
+                <a class="mc-tab-btn {{ $surface === $view->surface ? 'active' : '' }}"
+                   role="tab"
+                   aria-selected="{{ $surface === $view->surface ? 'true' : 'false' }}"
+                   href="{{ route('plugin.acelle.menu.surface', ['surface' => $surface->value, 'locale' => $view->locale]) }}">
+                    @include('refactor.components.icons.mc-icon', ['icon' => 'menu', 'size' => 16])
+                    {{ trans($surface->labelKey()) }}
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     {{-- A REFUSED SAVE MUST LOOK LIKE ONE.
 
@@ -207,23 +213,7 @@
          testing. --}}
     @include('menu::manager._errors')
 
-    <div class="mn-notes">
-        {{-- ── THE DOCTRINE LINE ─────────────────────────────────────────────
-             Required copy, on the screen, above the tree — not in a tooltip and
-             not behind a disclosure. An admin about to hide something has to
-             read what hiding does and does not do BEFORE they do it.
-        --}}
-        <div class="mc-alert mc-alert-info">
-            <div class="mc-alert-icon">
-                @include('refactor.components.icons.mc-icon', ['icon' => 'info', 'size' => 18])
-            </div>
-            <div class="mc-alert-content">
-                <div class="mc-alert-title">{{ trans('menu::messages.doctrine.title') }}</div>
-                <div class="mc-alert-text">{{ trans('menu::messages.doctrine.presentation_not_auth') }}</div>
-            </div>
-        </div>
-
-        {{-- ── WHO ELSE IS HIDING THINGS ─────────────────────────────────────
+    {{-- ── WHO ELSE IS HIDING THINGS ─────────────────────────────────────────
              A one-line ORIENTATION note, and it replaces an apology.
 
              It used to say that an entry another add-on removed could be
@@ -235,25 +225,25 @@
              admin scanning a long tree knows what the amber chips below mean.
 
              Rendered only when some other contributor actually hides something
-             on this surface. The doctrine banner above is required copy and
-             stays unconditional; this one describes a state, and printing it
-             when the state does not hold is how a reader learns to skip both.
-        --}}
-        @php($otherHiders = $view->hiddenByOtherContributors())
+             on this surface: it describes a state, and printing it when the
+             state does not hold is how a reader learns to skip it.
+    --}}
+    @php($otherHiders = $view->hiddenByOtherContributors())
 
-        @if ($otherHiders !== [])
-        <div class="mc-alert mc-alert-neutral">
-            <div class="mc-alert-icon">
-                @include('refactor.components.icons.mc-icon', ['icon' => 'eye-off', 'size' => 18])
-            </div>
-            <div class="mc-alert-content">
-                <div class="mc-alert-text">
-                    {{ trans('menu::messages.doctrine.hidden_by_addons', ['who' => implode(', ', $otherHiders)]) }}
+    @if ($otherHiders !== [])
+        <div class="mn-notes">
+            <div class="mc-alert mc-alert-neutral">
+                <div class="mc-alert-icon">
+                    @include('refactor.components.icons.mc-icon', ['icon' => 'eye-off', 'size' => 18])
+                </div>
+                <div class="mc-alert-content">
+                    <div class="mc-alert-text">
+                        {{ trans('menu::messages.doctrine.hidden_by_addons', ['who' => implode(', ', $otherHiders)]) }}
+                    </div>
                 </div>
             </div>
         </div>
-        @endif
-    </div>
+    @endif
 
     @include('menu::manager._tree', ['view' => $view])
 
